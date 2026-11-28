@@ -16,7 +16,7 @@ public void register(SettingsPageCatalog catalog) {
 ```
 
 参考 `CombatSettingsProvider`，同时实现 `SettingsPageProvider`：
-`id()` 提供稳定 Identifier（Combat 为 `meridian_combat:stance`），`title()` 提供本地化 Component，
+`id()` 提供稳定 Identifier（Combat 的架势页为 `meridian_combat:stance`，功法手感页为 `meridian_combat:technique_feel`，两页都在本附属里登记），`title()` 提供本地化 Component，
 `order()` 控制排序，`create(SettingsPageContext)` 创建独立会话。相同排序值按 ID 决胜。
 所有入口执行完毕后冻结，重复 ID、空标题、空会话或缺少接线明确失败。
 不每帧发现模块、不反射业务字段，也不建立通用字段 DSL。

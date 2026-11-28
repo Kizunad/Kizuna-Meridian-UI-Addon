@@ -18,7 +18,8 @@
     "kizuna_inventory_ui": ["dev.kizuna.meridian.ui.client.BodyUiModule",
       "dev.kizuna.meridian.ui.client.CombatUiModule",
       "dev.kizuna.meridian.ui.client.settings.SettingsUiModule"],
-    "meridian_settings": ["dev.kizuna.meridian.ui.client.settings.combat.CombatSettingsProvider"]
+    "meridian_settings": ["dev.kizuna.meridian.ui.client.settings.combat.CombatSettingsProvider",
+      "dev.kizuna.meridian.ui.client.settings.combat.TechniqueFeelSettingsProvider"]
   },
   "depends": {
     "java": ">=25",

@@ -281,6 +281,7 @@
   "meridian_ui.surface.menu.overview_open": "Overview readout (open)",
   "meridian_ui.surface.menu.hint": "Right-click: layers · overview",
   "settings.meridian_ui.combat_stance": "Combat Stance",
+  "settings.meridian_ui.technique_feel": "Technique feel",
   "meridian_ui.data.tab.scene": "Meridians",
   "meridian_ui.data.tab.data": "Data",
   "meridian_ui.data.help": "Data tab: total qi, element makeup and per-meridian details; hover for explanations, click a row for details.",
