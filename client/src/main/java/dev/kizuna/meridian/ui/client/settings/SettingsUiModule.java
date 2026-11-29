@@ -18,6 +18,8 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.resources.Identifier;
 
 /** Meridian 设置入口；依赖页面契约，不依赖具体业务模块。 */
@@ -28,6 +30,9 @@ public final class SettingsUiModule implements ClientModule {
     private static final int MIN_HEIGHT = 180;
     private static final int WIDTH = 500;
     private static final int HEIGHT = 390;
+    /** 新版 E 背包入口列里排最后，外壁储备之后。 */
+    private static final int ENTRY_ORDER = 90;
+    private static final Identifier ENTRY_ICON = Identifier.fromNamespaceAndPath("meridian_ui", "settings");
     private static SettingsUiModule instance;
     private final SettingsPageCatalog catalog = new SettingsPageCatalog();
     private ClientRuntime runtime;
@@ -60,9 +65,12 @@ public final class SettingsUiModule implements ClientModule {
             });
             return panel;
         });
+        bindings.entry(FEATURE, ENTRY_ORDER, ENTRY_ICON);
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            if (screen instanceof WorkspaceScreen) {
+            // E 背包也挂着窗口层，设置窗口在背包里开着时按键录入同样要抢在背包前面。
+            if (screen instanceof WorkspaceScreen || screen instanceof InventoryScreen
+                    || screen instanceof CreativeModeInventoryScreen) {
                 ScreenKeyboardEvents.allowKeyPress(screen).register((active, event) ->
                         panel == null || !panel.captureKey(event));
             }

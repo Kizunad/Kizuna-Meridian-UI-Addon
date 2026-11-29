@@ -25,12 +25,20 @@ import java.util.UUID;
 import java.util.function.Consumer;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 
 /**
  * 新版界面里身体相关的窗口：检视拆成体表、肌肉、器官三个窗口和一行概况，七个可收小的窗口各带一份摘要。
  * 身体快照、吐纳回执和内观订阅仍只有 BodyUiModule 那一份，这里只在它给的几个时机上更新自己的窗口。
  */
 final class ModernBodyWindows {
+    /** 入口列排位，间隔十留给别的模块插进来。 */
+    private static final int SURFACE_ENTRY = 10;
+    private static final int MUSCLE_ENTRY = 20;
+    private static final int ORGAN_ENTRY = 30;
+    private static final int BREATH_ENTRY = 40;
+    private static final int PRACTICE_ENTRY = 50;
+    private static final int MERIDIAN_ENTRY = 60;
     private static final List<BodyFeature> SUMMARY_MAIN_COLUMN = List.of(BodyFeature.BREATH, BodyFeature.PRACTICE,
             BodyFeature.SURFACE, BodyFeature.MERIDIAN, BodyFeature.OVERVIEW);
     private static final List<BodyFeature> SUMMARY_SIDE_COLUMN = List.of(BodyFeature.MUSCLE, BodyFeature.ORGAN);
@@ -67,6 +75,21 @@ final class ModernBodyWindows {
     void register(ClientBindings bindings) {
         registerInspections(bindings);
         registerSummaries(bindings);
+        registerEntries(bindings);
+    }
+
+    private static void registerEntries(ClientBindings bindings) {
+        // 新版 E 背包左边的入口列，从上往下：体表、肌肉、器官、吐纳、中焦、经脉；功法、储备、设置在各自模块里登记。
+        bindings.entry(BodyFeature.SURFACE.id, SURFACE_ENTRY, entryIcon("body"));
+        bindings.entry(BodyFeature.MUSCLE.id, MUSCLE_ENTRY, entryIcon("muscles"));
+        bindings.entry(BodyFeature.ORGAN.id, ORGAN_ENTRY, entryIcon("organs"));
+        bindings.entry(BodyFeature.BREATH.id, BREATH_ENTRY, entryIcon("breath"));
+        bindings.entry(BodyFeature.PRACTICE.id, PRACTICE_ENTRY, entryIcon("jiao"));
+        bindings.entry(BodyFeature.MERIDIAN.id, MERIDIAN_ENTRY, entryIcon("meridians"));
+    }
+
+    private static Identifier entryIcon(String name) {
+        return Identifier.fromNamespaceAndPath("meridian_ui", name);
     }
 
     private void registerInspections(ClientBindings bindings) {

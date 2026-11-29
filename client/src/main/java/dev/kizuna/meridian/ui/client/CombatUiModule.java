@@ -5,6 +5,7 @@ import dev.kizuna.inventoryui.client.ClientModule;
 import dev.kizuna.inventoryui.registry.FrameworkCatalog;
 import dev.kizuna.inventoryui.window.UiWindowDefinition;
 import java.util.Set;
+import net.minecraft.resources.Identifier;
 
 /** 在现有工作台内配置本地功法十槽，不创建独立游戏屏幕。 */
 public final class CombatUiModule implements ClientModule {
@@ -14,6 +15,9 @@ public final class CombatUiModule implements ClientModule {
     private static final int MIN_HEIGHT = 240;
     private static final int PREFERRED_WIDTH = 600;
     private static final int PREFERRED_HEIGHT = 390;
+    /** 新版 E 背包入口列里排第七：身、肌、脏、息、焦、脉之后。 */
+    private static final int ENTRY_ORDER = 70;
+    private static final Identifier ENTRY_ICON = Identifier.fromNamespaceAndPath("meridian_ui", "techniques");
 
     @Override
     public FrameworkCatalog.Module definition() {
@@ -33,5 +37,6 @@ public final class CombatUiModule implements ClientModule {
             state.scope().addCleanup(panel::close);
             return panel;
         });
+        bindings.entry(FEATURE, ENTRY_ORDER, ENTRY_ICON);
     }
 }

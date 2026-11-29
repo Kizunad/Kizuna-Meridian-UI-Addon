@@ -26,6 +26,8 @@ UI 源码面向通用身体数据，运行时 Human 与 Human-UI 都是必装依
 3. UI 构造方向与瞄准的 Protobuf 意图，由宿主判定捕获并选择可信小批配方与通路。
 4. 显示成功或拒绝原因，刷新权威状态并提供调整入口。
 
+窗口在 E 背包里打开：新版界面在背包左边放一列入口图标，从上往下是体表、肌肉、器官、吐纳、中焦、经脉、功法配置、外壁储备（Human UI 登记）、外观（框架自带）和设置，各自用 `ClientBindings.entry` 登记排位；图标在 `assets/meridian_ui/textures/gui/icons/<风格>/` 下（`body`、`muscles`、`organs`、`breath`、`jiao`、`meridians`、`techniques`、`settings`），三种图标风格各一套。旧版界面在背包上画整套旧版工作台，不读入口登记。验收用客户端项 `e-backpack`（`runBackpackTest`，`BackpackJourney`）：两版、854×480 和 1280×720 各走一遍。设置窗口在背包里开着时，按键录入同样抢在背包前面。
+
 现有协议提供 `GetBodySnapshot`、`GetTissueCapability`、`IntakeQi`、`StartOrganRecipe`、`TransportQi` 等入口。[吐纳](Gathering.md)通过 `GatheringRequest.breath` 提交操作，`BreathingView` 返回空气、两项消耗与场景粒子，UI 按结果刷新。配方与呼吸能力由可信生物内容提供。
 
 ## 交互约束

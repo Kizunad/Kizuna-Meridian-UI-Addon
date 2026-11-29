@@ -132,6 +132,40 @@ tasks.named("runInnerVisionTest") {
     }
 }
 
+// 窗口并进 E 背包的验收：新旧两版、854×480 和 1280×720 各走一遍（BackpackJourney），测试入口不进入发行 JAR。
+loom {
+    runs {
+        backpackTest {
+            client()
+            source sourceSets.clientTest
+            runDir "build/backpack-test"
+            property 'backpack.e4', 'true'
+            programArgs "--quickPlaySingleplayer", "backpack-test", "--width", "1280", "--height", "960"
+        }
+    }
+}
+tasks.register("prepareBackpackWorld", Copy) {
+    from new File(kizunaWorkspace.directory('progression'), 'fabric/build/gametest/world')
+    into layout.buildDirectory.dir("backpack-test/saves/backpack-test")
+    exclude "session.lock"
+}
+tasks.named("runBackpackTest") {
+    dependsOn tasks.named("prepareBackpackWorld")
+    def report = layout.buildDirectory.file("backpack-results.txt")
+    doFirst {
+        report.get().asFile.text = "success=false\n"
+        // 首次启动引导会挡住 Quick Play；截图用中文，资源管理器要在启动时就加载中文。
+        def options = layout.buildDirectory.file("backpack-test/options.txt").get().asFile
+        options.parentFile.mkdirs()
+        options.text = "onboardAccessibility:false\nlang:zh_cn\n"
+    }
+    doLast {
+        if (!report.get().asFile.text.startsWith("success=true")) {
+            throw new GradleException("E 背包客户端验收失败：${report.get().asFile}")
+        }
+    }
+}
+
 // 灵气徽记在真实完整装配客户端里逐个属性截图，测试入口不进入发行 JAR。
 sourceSets {
     auraTest {
