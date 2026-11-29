@@ -29,6 +29,8 @@ final class ModernSurfacePanel {
     private static final int COLUMN_GAP = 6;
     private static final int LIST_WIDTH = 96;
     private static final int FOOT_GAP = 2;
+    // 脚注多行时行与行之间的空隙；算高度时一并算进去，免得最后一行压到提示行上。
+    private static final int FOOT_SPACING = 2;
     private static final int LINE = SurfaceSheet.LINE;
     private final ModernBodyPanel model;
     private final Supplier<SurfaceReadout> readout;
@@ -59,6 +61,7 @@ final class ModernSurfacePanel {
         sheetWidth = PADDING + figureWidth + COLUMN_GAP + LIST_WIDTH + PADDING;
         wounds = new SurfaceSheet.Wounds(readout);
         footnotes.id("surface-footnotes");
+        footnotes.lineHeight(LINE).lineSpacing(FOOT_SPACING);
         content.child(figure);
         content.child(wounds);
         content.child(footnotes);
@@ -86,6 +89,15 @@ final class ModernSurfacePanel {
         return shownFootnotes.stream().mapToInt(note -> font.split(note, innerWidth).size()).sum();
     }
 
+    private int footnoteHeight(int innerWidth) {
+        // 每行字高，加上行与行之间的空隙。
+        int lines = footnoteLines(innerWidth);
+        if (lines == 0) {
+            return 0;
+        }
+        return lines * LINE + (lines - 1) * FOOT_SPACING;
+    }
+
     private void arrange(int nextWidth, int nextHeight) {
         // 自下而上留位：最底下一行提示，上面是脚注；人形贴左上角，受伤部位占右边剩下的整块。
         width = nextWidth;
@@ -94,7 +106,7 @@ final class ModernSurfacePanel {
         int innerWidth = Math.max(1, width - PADDING * 2);
         int hintTop = Math.max(PADDING, height - PADDING - LINE);
         MeridianPanel.place(hint, PADDING, hintTop, innerWidth, LINE);
-        int footHeight = footnoteLines(innerWidth) * LINE;
+        int footHeight = footnoteHeight(innerWidth);
         int blockBottom = hintTop - FOOT_GAP;
         if (footHeight > 0) {
             blockBottom -= footHeight + FOOT_GAP;
@@ -109,7 +121,7 @@ final class ModernSurfacePanel {
     private int sheetHeight() {
         // 人形和受伤部位哪个高按哪个，下面依次是脚注和提示行；和 arrange 自下而上留的位对得上。
         int column = Math.max(figureHeight, SurfaceSheet.listHeight(readout.get(), MAX_ROWS));
-        int foot = footnoteLines(sheetWidth - PADDING * 2) * LINE;
+        int foot = footnoteHeight(sheetWidth - PADDING * 2);
         if (foot > 0) {
             foot += FOOT_GAP;
         }

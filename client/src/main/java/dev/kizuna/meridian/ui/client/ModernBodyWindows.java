@@ -14,6 +14,7 @@ import dev.kizuna.meridian.progression.client.ClientProgression;
 import dev.kizuna.meridian.protocol.pb.BodyMessages.BodySnapshot;
 import dev.kizuna.meridian.ui.api.InspectionSection;
 import dev.kizuna.meridian.ui.api.MeridianSceneExtension;
+import dev.kizuna.meridian.ui.api.SurfaceNotes;
 import io.wispforest.owo.ui.component.UIComponents;
 import io.wispforest.owo.ui.core.UIComponent;
 import java.util.ArrayList;
@@ -238,8 +239,13 @@ final class ModernBodyWindows {
             return opened.root();
         }
         var extension = MeridianSceneExtension.required();
-        var created = new ModernSurfacePanel(opened, () -> extension.surfaceReadout(module.snapshot()),
-                new KeyedRoom(openedKey));
+        // 生物附属给正文，剧情等附属登记的附加行接在脚注后面；旧版界面不走这里。
+        var providers = SurfaceNotes.providers();
+        var created = new ModernSurfacePanel(opened, () -> {
+            var snapshot = module.snapshot();
+            var extra = providers.stream().map(provider -> provider.notes(snapshot)).toList();
+            return SurfaceNotes.appended(extension.surfaceReadout(snapshot), extra);
+        }, new KeyedRoom(openedKey));
         surface = created;
         window.scope().addCleanup(() -> {
             if (surface == created) {
