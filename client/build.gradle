@@ -275,6 +275,10 @@ loom {
             source sourceSets.settingsTest
             runDir 'build/stance-settings-test'
             programArgs '--quickPlaySingleplayer', 'stance-settings-test', '--width', '1280', '--height', '960'
+            // -PsettingsJourney=feel 改跑功法手感页那一组（新版、旧版工作台和 E 背包里开设置、切开关、辅助瞄准）。
+            if (project.hasProperty('settingsJourney')) {
+                property 'meridian.settings.journey', project.property('settingsJourney').toString()
+            }
         }
     }
 }

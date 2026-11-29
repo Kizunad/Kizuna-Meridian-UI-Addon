@@ -32,7 +32,9 @@ if (result.status() == MeridianSettings.Status.UNAVAILABLE) {
 ```
 
 `open()` 首次选择首页，已有窗口保留选择；`open(pageId)` 定向打开。
-仅客户端线程、有效工作区与世界允许执行，未显示工作区时自动打开。
+仅客户端线程、有效工作区与世界允许执行。当前屏幕挂着窗口层（旧版、新版工作台，新旧两版的 E 背包）就在原地打开，
+否则自动打开工作区。是否挂着窗口层看 `ClientRuntime.layer(screen)`，不按屏幕类判断：新版工作台不是 `WorkspaceScreen`
+的子类，按类判断会在下一拍把刚开的设置当成「离开工作区」关掉（2026-11-29 修）。
 结果为 `OPENED`、`FOCUSED`、`DIRTY_PAGE`、`UNKNOWN_PAGE` 或 `UNAVAILABLE`。
 未知页不回退，脏页切换显示“放弃修改并切换 / 继续编辑”，不自动保存。
 
@@ -62,7 +64,8 @@ Combat 页的 `Lock current view` 表示鼠标同时带动镜头与人物朝向�
 
 ## 清理和预览
 
-窗口 scope 及换页调用同一 `close()`。关闭按钮、Esc、离开工作区和断线按取消处理。
+窗口 scope 及换页调用同一 `close()`。关闭按钮、Esc、离开挂窗口层的屏幕（工作台或 E 背包）和断线按取消处理。
+按键录入在任何挂着窗口层的屏幕上都抢在屏幕前面。
 `cancelInput()` 处理临时失焦，不应丢弃草稿；`captureKey(KeyEvent)` 先于普通控件消费录入，
 Esc 只取消录入。透明预览可通过 `ownsScreen(Screen)` 声明自己持有的屏幕，延续同一页会话。
 
@@ -70,9 +73,20 @@ Esc 只取消录入。透明预览可通过 `ownsScreen(Screen)` 声明自己持
 再 `preview.abandon()`，防止清理回调重新打开父窗口。`Preview.close()` 释放相机覆盖和输入，
 失效令牌不能重新进入战斗。预览保存只提交几何，父页之后取消不回滚该次保存。
 
+## 功法手感页
+
+`TechniqueFeelSettingsPage`：命中震动、视角冲击、破架慢动作、命中闪光四个开关和辅助瞄准开关，按钮 ID 为
+`feel-shake`、`feel-view-punch`、`feel-slow-motion`、`feel-flash`、`feel-aim-assist`，保存为 `feel-save`。
+开关只改草稿，按保存才写。四个开关经 `TechniqueFeelSettings.save` 写 `config/meridian-technique-feel.toml`，
+和 `/meridian combat feel` 写同一份；辅助瞄准经 `TechniqueAimAssistClient.save` 记在同一份文件的 `aim_assist`，
+同时发给服务端（服务端按玩家记、断线回到缺省，客户端进世界时也会重发）。保存只改这几项，文件里的其他键和注释原样保留。
+
 ## 验证
 
 `SettingsNavigationTest` 用测试专用提供者验证排序、重复 ID、冻结、脏页拦截和单次关闭。
 `./gradlew :client:runStanceSettingsTest` 使用真实完整客户端验证输入、镜头、实体和保存。
 报告为 `client/build/stance-settings-results.txt`，截图在 `client/build/stance-settings-screens/`。
+加 `-PsettingsJourney=feel`（`kz client <树> stance-settings -- -PsettingsJourney=feel`）改跑功法手感页那一组
+`FeelSettingsClientTest`：新版工作台、旧版工作台、新版 E 背包三处各打开一次，过 20 刻窗口还在；切开关、保存、关掉重开还在；
+辅助瞄准切换后核对服务端偏好。全程走真实 GLFW 输入，报告同一份文件，截图在运行目录 `screenshots/`。
 运行目录与正式安装分离，测试源码不打入发布包；完整装配仍须依赖协议与 JAR 匹配。

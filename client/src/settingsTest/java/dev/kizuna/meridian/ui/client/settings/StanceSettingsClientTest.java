@@ -121,6 +121,10 @@ public final class StanceSettingsClientTest implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        // 同一个运行目录还跑功法手感页那一组（-PsettingsJourney=feel），那时这一组让开，各写各的结果。
+        if (FeelSettingsClientTest.JOURNEY.equals(System.getProperty("meridian.settings.journey"))) {
+            return;
+        }
         // 无世界时公开接口不能缓存打开请求等待以后登录。
         checkState(MeridianSettings.open().status() == MeridianSettings.Status.UNAVAILABLE);
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);

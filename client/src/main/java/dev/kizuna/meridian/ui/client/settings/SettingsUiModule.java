@@ -4,7 +4,6 @@ import dev.kizuna.inventoryui.client.ClientBindings;
 import dev.kizuna.meridian.ui.client.WindowText;
 import dev.kizuna.inventoryui.client.ClientModule;
 import dev.kizuna.inventoryui.client.ClientRuntime;
-import dev.kizuna.inventoryui.client.WorkspaceScreen;
 import dev.kizuna.inventoryui.registry.FrameworkCatalog;
 import dev.kizuna.inventoryui.window.UiWindowDefinition;
 import dev.kizuna.inventoryui.window.UiWindowManager.WindowKey;
@@ -18,8 +17,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
-import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.resources.Identifier;
 
 /** Meridian 设置入口；依赖页面契约，不依赖具体业务模块。 */
@@ -67,14 +65,10 @@ public final class SettingsUiModule implements ClientModule {
         });
         bindings.entry(FEATURE, ENTRY_ORDER, ENTRY_ICON);
         ClientTickEvents.END_CLIENT_TICK.register(this::tick);
-        ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
-            // E 背包也挂着窗口层，设置窗口在背包里开着时按键录入同样要抢在背包前面。
-            if (screen instanceof WorkspaceScreen || screen instanceof InventoryScreen
-                    || screen instanceof CreativeModeInventoryScreen) {
+        ScreenEvents.AFTER_INIT.register((client, screen, width, height) ->
+                // 窗口层挂在哪个屏幕上（旧版、新版工作台，E 背包），按键录入就在哪儿抢在屏幕前面；按键时再看挂没挂着。
                 ScreenKeyboardEvents.allowKeyPress(screen).register((active, event) ->
-                        panel == null || !panel.captureKey(event));
-            }
-        });
+                        panel == null || !hosts(active) || !panel.captureKey(event)));
     }
 
     @Override
@@ -116,18 +110,24 @@ public final class SettingsUiModule implements ClientModule {
             status = MeridianSettings.Status.DIRTY_PAGE;
         }
         var screen = Minecraft.getInstance().gui.screen();
-        if (!(screen instanceof WorkspaceScreen) && !panel.ownsScreen(screen)) {
+        if (!hosts(screen) && !panel.ownsScreen(screen)) {
             runtime.openWorkspace();
         }
         return new MeridianSettings.Result(status, status.name());
     }
 
     private void tick(Minecraft client) {
-        // 离开工作区按顶层取消处理，页面拥有的预览屏幕是明确例外。
+        // 离开挂窗口层的屏幕按顶层取消处理，页面拥有的预览屏幕是明确例外。
         var screen = client.gui.screen();
-        if (panel != null && !(screen instanceof WorkspaceScreen) && !panel.ownsScreen(screen)) {
+        if (panel != null && !hosts(screen) && !panel.ownsScreen(screen)) {
             closeWindow();
         }
+    }
+
+    private boolean hosts(Screen screen) {
+        // 看这个屏幕上是不是挂着窗口层，不按屏幕类判断：旧版工作台、新版工作台和 E 背包（新旧两版）都挂窗口层，
+        // 新版工作台不是 WorkspaceScreen 的子类，按类判断会在下一拍把刚开的设置关掉。
+        return runtime != null && screen != null && runtime.layer(screen).isPresent();
     }
 
     private void closeWindow() {
