@@ -69,13 +69,25 @@ final class CodexPanel extends FlowLayout implements AutoCloseable {
     }
 
     private void refresh() {
-        // 冷却推送也会通知，只有已学列表或境界真的变了才重建。
+        // 冷却推送也会通知，只有已学列表、境界或某式的练招读数真的变了才重建。
         var next = CodexProgress.current();
-        if (next.known().keySet().equals(progress.known().keySet()) && next.realm() == progress.realm()) {
+        if (next.known().keySet().equals(progress.known().keySet()) && next.realm() == progress.realm()
+                && samePractice(next, progress)) {
             return;
         }
         progress = next;
         rebuild();
+    }
+
+    private static boolean samePractice(CodexProgress next, CodexProgress previous) {
+        // 已学列表相同时逐式比较练招读数；经验入账后功法谱跟着刷新。
+        for (var entry : next.known().entrySet()) {
+            var before = previous.known().get(entry.getKey());
+            if (before == null || !before.getPractice().equals(entry.getValue().getPractice())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override

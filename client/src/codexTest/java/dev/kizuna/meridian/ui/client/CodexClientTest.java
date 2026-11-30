@@ -44,6 +44,10 @@ public final class CodexClientTest implements ClientModInitializer {
             "meridian_basic_techniques:charge_volume", DOOR + "upper", "meridian_peddler:road", "meridian_witch:guard",
             "meridian_evoker:nourish");
     private static final int LEARNED_TECHNIQUES = 3 + 3 + 4 + 2 + 10;
+    private static final String KNOCK = DOOR + "knock";
+    private static final String CLEAVE = DOOR + "cleave";
+    private static final int KNOCK_LEVEL = 3;
+    private static final int CLEAVE_LEVEL = 5;
     private enum Stage {
         PREPARE, FIRST, GIFT, HOLD, OPEN, OVERVIEW, BOOK, GIVE, READ, TOAST, REOPEN, GLOW, AFTER, DONE
     }
@@ -155,6 +159,9 @@ public final class CodexClientTest implements ClientModInitializer {
         var playerId = client.player.getUUID();
         serverTask = client.getSingleplayerServer().submit(() -> {
             REST.forEach(volume -> TechniqueFabric.service().learn(playerId, volume));
+            // 破门斩上卷练到不同等级：叩门三级、劈门五级、撞门仍是一级，三种读数同页可见。
+            TechniqueFabric.service().setPractice(playerId, KNOCK, KNOCK_LEVEL);
+            TechniqueFabric.service().setPractice(playerId, CLEAVE, CLEAVE_LEVEL);
         });
         next(Stage.HOLD);
     }
@@ -192,6 +199,9 @@ public final class CodexClientTest implements ClientModInitializer {
         var states = door.volumes().stream().map(progress::state).toList();
         checkState(states.equals(List.of(CodexProgress.State.LEARNED, CodexProgress.State.MISSING,
                 CodexProgress.State.OUT_OF_REACH)), "破门斩三卷状态不对：" + states);
+        int knock = progress.known().get(KNOCK).getPractice().getLevel();
+        int cleave = progress.known().get(CLEAVE).getPractice().getLevel();
+        checkState(knock == KNOCK_LEVEL && cleave == CLEAVE_LEVEL, "练招等级没有投影到功法谱：" + knock + "/" + cleave);
         screen(client).panel().select(door.id());
         next(Stage.GIVE);
     }

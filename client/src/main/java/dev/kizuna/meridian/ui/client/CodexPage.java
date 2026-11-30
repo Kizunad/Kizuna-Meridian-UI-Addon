@@ -3,6 +3,7 @@ package dev.kizuna.meridian.ui.client;
 import static dev.kizuna.meridian.ui.client.WindowText.get;
 
 import dev.kizuna.inventoryui.theme.ThemeTokens;
+import dev.kizuna.meridian.combat.protocol.pb.CombatMessages.PracticeStanding;
 import dev.kizuna.meridian.technique.server.TechniqueScrollCatalog.NamedTechnique;
 import io.wispforest.owo.ui.component.LabelComponent;
 import io.wispforest.owo.ui.component.UIComponents;
@@ -15,12 +16,16 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import java.util.List;
+import java.util.Locale;
 import java.util.TreeMap;
 import static dev.kizuna.meridian.ui.client.CombatBookStyle.*;
 
 /** 右页一本书：已学的卷写全文，未得的卷剪影加来源，够不着的卷写境界要求和一句威力。 */
 record CodexPage(FlowLayout page, CodexProgress progress, CodexCatalog catalog, int width,
                  java.util.Set<String> expanded, java.util.function.Consumer<String> toggle) {
+    /** 倍率照表写两位小数，例如 1.05。 */
+    private static final String MULTIPLIER_FORMAT = "%.2f";
+
     void fill(CodexCatalog.Book book) {
         // 书有引言就放在最前；各卷按目录顺序往下排。
         String intro = "codex.intro." + book.id().replace(':', '.');
@@ -117,10 +122,26 @@ record CodexPage(FlowLayout page, CodexProgress progress, CodexCatalog catalog, 
             if (!description.isBlank()) {
                 block.child(label(description, paper(ThemeTokens.MUTED_TEXT), GAP * 2));
             }
+            if (entry != null && entry.hasPractice() && WindowText.current() == WindowText.MODERN) {
+                block.child(label(practiceText(entry.getPractice()), paper(ThemeTokens.ACCENT), GAP * 2));
+            }
             if (expanded.contains(volume.id()) && entry != null && entry.getDetailsCount() > 0) {
                 block.child(label(String.join("\n", entry.getDetailsList()), paper(ThemeTokens.MUTED_TEXT), GAP * 2));
             }
         }
+    }
+
+    static String practiceText(PracticeStanding practice) {
+        // 新版界面写这一式的等级、累计经验和下一档倍率；满级只写本级倍率。
+        String level = get("codex.practice_level." + practice.getLevel(), String.valueOf(practice.getLevel()));
+        String experience = String.format(Locale.ROOT, "%,d", practice.getExperience());
+        if (practice.getNextExperience() == 0) {
+            String multiplier = String.format(Locale.ROOT, MULTIPLIER_FORMAT, practice.getMultiplier());
+            return get("codex.practice_max", "%s　经验 %s　威力 ×%s", level, experience, multiplier);
+        }
+        String next = String.format(Locale.ROOT, "%,d", practice.getNextExperience());
+        String nextMultiplier = String.format(Locale.ROOT, MULTIPLIER_FORMAT, practice.getNextMultiplier());
+        return get("codex.practice", "%s　经验 %s / %s　下一档威力 ×%s", level, experience, next, nextMultiplier);
     }
 
     private void missing(FlowLayout block, CodexCatalog.Volume volume) {
