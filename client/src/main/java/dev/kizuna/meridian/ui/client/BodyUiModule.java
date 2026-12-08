@@ -115,13 +115,20 @@ public final class BodyUiModule implements ClientModule {
     @Override
     public void register(ClientBindings bindings) {
         // 同一生成消息同时支持本地宿主和已协商的网络路由，客户端不依赖权威实现。
-        bindings.featureAccess("meridian_ui:meridians", ClientProgression::canCultivate);
+        // 锁着时新版入口列的灰图标悬停说缺哪一卷（走查 D4）。
+        bindings.featureAccess("meridian_ui:meridians", ClientProgression::canCultivate, LockReasons::notes);
         bindings.featureAccess("meridian_ui:meridian_operation", meridians::canOpenOperation);
         // 菜单与直接打开共用各自残卷权限；具体练习门槛由必装生物扩展解释。
-        bindings.featureAccess("meridian_ui:cultivation", ClientProgression::canGather);
-        bindings.featureAccess(EnvironmentEmblem.DETAIL_FEATURE, ClientProgression::canGatherDetails);
+        bindings.featureAccess("meridian_ui:cultivation", ClientProgression::canGather,
+                () -> net.minecraft.network.chat.Component.literal(LockReasons.breathing()));
+        bindings.featureAccess(EnvironmentEmblem.DETAIL_FEATURE, ClientProgression::canGatherDetails,
+                () -> net.minecraft.network.chat.Component.literal(LockReasons.breathing()));
         bindings.featureAccess("meridian_ui:practice", () -> ClientProgression.canCultivate()
-                && dev.kizuna.meridian.ui.api.MeridianSceneExtension.required().lockedReason().isEmpty());
+                && dev.kizuna.meridian.ui.api.MeridianSceneExtension.required().lockedReason().isEmpty(),
+                () -> ClientProgression.canCultivate()
+                        ? net.minecraft.network.chat.Component.literal(
+                                dev.kizuna.meridian.ui.api.MeridianSceneExtension.required().lockedReason())
+                        : LockReasons.notes());
         ClientProgression.onChanged(this::progressChanged);
         meridians.register(bindings);
         // GUI 渲染器初始化时冻结画中画注册表；模块在客户端入口登记，此时登记身体画布的转交渲染器。
@@ -196,7 +203,7 @@ public final class BodyUiModule implements ClientModule {
             }
         });
         if (bodyLocked) {
-            return new LockedNotice("内观", UiErrors.INNER_VISION_LOCKED);
+            return new LockedNotice("内观", LockReasons.inspection());
         }
         if (scene == null || body == null) {
             return UIComponents.label(net.minecraft.network.chat.Component.literal(UiErrors.MISSING_BODY));
@@ -447,7 +454,7 @@ public final class BodyUiModule implements ClientModule {
                 }
             });
             String title = WindowText.get("action.breathing", "吐纳");
-            String hint = WindowText.get("notice.breathing_locked", UiErrors.GATHERING_LOCKED);
+            String hint = LockReasons.breathing();
             return new LockedNotice(title, hint);
         }
         if (scene == null || body == null) {

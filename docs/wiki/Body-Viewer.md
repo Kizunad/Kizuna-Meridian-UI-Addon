@@ -1,6 +1,6 @@
 # 模型资源与通用查看器
 
-修炼权限读取必装 Progression 的当前连接投影。「身体 → 检视」入口始终可见；未获札记和内观卷授权时打开 `LockedNotice`，标题「内观」，原因「尚未读过内观残卷」。整个检视窗口，包括体表、骨架、肌肉、器官和经脉层，都要求 `canInspect()`。开脉操作保留札记门槛；服务端独立检查内部订阅的身体归属与内观已读位，客户端展示不提供授权。
+修炼权限读取必装 Progression 的当前连接投影。「身体 → 检视」入口始终可见；未获札记和内观卷授权时打开 `LockedNotice`，标题「内观」，原因按缺的那一卷说：只缺《炁脉札记》、只缺《内观残卷》、两卷都缺各一句（`LockReasons`，语言键 `meridian_ui.inspection.locked.{notes,inner_vision,both}`），不说卷从哪来。吐纳窗口同理（`meridian_ui.notice.breathing_locked.{notes,gathering,both}`）。整个检视窗口，包括体表、骨架、肌肉、器官和经脉层，都要求 `canInspect()`。开脉操作保留札记门槛；服务端独立检查内部订阅的身体归属与内观已读位，客户端展示不提供授权。
 
 右键内观残卷即可解锁，无须看完。`/meridian progression reset inner_vision` 立即关闭已开的检视窗口、释放渲染组件并撤销内部订阅；其他卷保留。锁定窗口在解锁同步后关闭，重新打开即可进入真实检视。
 

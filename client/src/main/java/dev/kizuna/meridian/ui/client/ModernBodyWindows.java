@@ -221,8 +221,7 @@ final class ModernBodyWindows {
             }
         });
         if (!ClientProgression.canInspect()) {
-            return new LockedNotice(I18n.get("meridian_ui.inspection.locked_title"),
-                    I18n.get("meridian_ui.inspection.locked_hint"));
+            return new LockedNotice(I18n.get("meridian_ui.inspection.locked_title"), LockReasons.inspection());
         }
         var scene = module.scene();
         var body = module.snapshot();
