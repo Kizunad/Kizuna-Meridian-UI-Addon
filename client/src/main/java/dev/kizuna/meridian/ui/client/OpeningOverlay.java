@@ -57,8 +57,13 @@ final class OpeningOverlay {
 
     void update(BodySnapshot body) {
         // 只在快照到达时计算预警余量，不逐帧扫描身体账本或解释附属策略。
+        update(body, OpeningFeedback.active(body.getOpeningTask()) ? provider.holdMargin(body) : 1);
+    }
+
+    /** 余量由调用方直接给：示范摆出来的身体没有生物附属的开脉条件，不能拿去问附属。 */
+    void update(BodySnapshot body, double holdMargin) {
         this.body = body;
-        holdMargin = OpeningFeedback.active(body.getOpeningTask()) ? provider.holdMargin(body) : 1;
+        this.holdMargin = holdMargin;
     }
 
     float meshBrightness(String id, float baseline, long now) {

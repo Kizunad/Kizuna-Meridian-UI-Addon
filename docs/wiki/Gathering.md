@@ -97,6 +97,8 @@ Minecraft 连接固定通过 `meridian:gathering_request` 发送 `GatheringReque
 
 必装动画 JAR 内含双体型模型和 `meditate` 资源。Human 按权威状态统一调度打坐、走路和疾跑，并通过唯一 play/stop/result 协议同步外世界玩家。实际位移先正式结束吐纳，再切换运动动画，转头不结束。`MeditationAvatar` 按当前玩家体型采样同一资源，器官和开脉光迹使用骨矩阵附着；预览播放器不发送服务端动画请求。完整装配无需外置动画资源补丁。
 
+首次指引是一段演在这幅画面上的示范（`assets/meridian_ui/scene_demos/breathing/manual.json`，由 `BreathingDemo` 摆成一份假的吐纳视图交给画布画）：同一具身体照着步骤吸、停、呼，面前几团灵气被吸过来、被呼出的气吹远，每步一行字和鼠标键提示由示范面板画。数据用三个数带动画面：`air` 肺里的气（0 到 1）、`flow` 吸（1）呼（-1）停（0）、`pull` 面前的灵气被吸过来了多少。示范数据读不到时退回原来的三行字。没在吐纳时画布右上角有「示范」两个字，点一下再看一遍，放着时点「收起示范」；示范不发请求、不动身体，也不会把吐纳启动起来。新版窗口放示范时画面占满整个窗口，余力、空气、纳入和按钮几行先让出来，收起示范再排回去。真客户端验收 `:client:runBreathDemoTest`（`BreathDemoClientTest`，同在 `breathTest` 源码集）：开正式的吐纳窗口点「示范」，逐帧拍到放完，核对摆过吸满、呼出、肺满三种样子并出现过按键提示，再点一下收起。
+
 ## 开发验收
 
 本仓的标题画面吐纳演示及 `gatheringSmoke` 已于 2026-10-22 退役：吐纳入口由 Progression 服务端授权，标题画面没有服务器无法打开。手动吐纳改由 `Kizuna-Meridian-Human-UI-Addon` 整合服 smoke 的 `ManualBreathingJourney` 在真实玩家身体上验收：检视窗口不含修炼操作；四个控件叠在三维场景内、位置与悬浮明细、中央与按钮命中；经 Screen 中键旋转；真实鼠标对准服务端粒子反复吸呼，吸满被肺容量截断、呼空后停止；吸呼音效播放并在松键、排空和关窗后停止；精力确有消耗且本连接有真实摄入；关窗结束权威会话；身体窗口关闭后吐纳窗口可独立打开并再次开始。截图为 `screenshots/breathing-*.png`。首次开始先显示指引、多分辨率下控件与会话保持由同一 smoke 的 `ResponsiveJourney` 验收，自动吐纳由 `AutomaticBreathingJourney` 验收。

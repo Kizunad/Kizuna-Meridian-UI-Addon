@@ -2,6 +2,8 @@ package dev.kizuna.meridian.ui.client;
 
 import static dev.kizuna.meridian.ui.client.WindowText.get;
 
+import dev.kizuna.inventoryui.client.scene.SceneComponent;
+import dev.kizuna.inventoryui.client.scene.SceneTheme;
 import dev.kizuna.inventoryui.theme.ThemeTokens;
 import dev.kizuna.meridian.combat.protocol.pb.CombatMessages.PracticeStanding;
 import dev.kizuna.meridian.technique.server.TechniqueScrollCatalog.NamedTechnique;
@@ -22,7 +24,12 @@ import static dev.kizuna.meridian.ui.client.CombatBookStyle.*;
 
 /** 右页一本书：已学的卷写全文，未得的卷剪影加来源，够不着的卷写境界要求和一句威力。 */
 record CodexPage(FlowLayout page, CodexProgress progress, CodexCatalog catalog, int width,
-                 java.util.Set<String> expanded, java.util.function.Consumer<String> toggle) {
+                 java.util.Set<String> expanded, java.util.function.Consumer<String> toggle,
+                 String openDemo, java.util.function.Consumer<String> toggleDemo) {
+    /** 书页上那一块示范的组件 ID，同一时间只有一块。 */
+    static final String DEMO_ID = "technique-demo";
+    /** 示范占的高度：场景、场景底下一行按键提示、进度条、一行说明和一排按钮。 */
+    private static final int DEMO_HEIGHT = 168;
     /** 倍率照表写两位小数，例如 1.05。 */
     private static final String MULTIPLIER_FORMAT = "%.2f";
 
@@ -128,6 +135,36 @@ record CodexPage(FlowLayout page, CodexProgress progress, CodexCatalog catalog, 
             if (expanded.contains(volume.id()) && entry != null && entry.getDetailsCount() > 0) {
                 block.child(label(String.join("\n", entry.getDetailsList()), paper(ThemeTokens.MUTED_TEXT), GAP * 2));
             }
+            demo(block, named);
+        }
+    }
+
+    private void demo(FlowLayout block, NamedTechnique named) {
+        // 这一式写了立体示范才多一行「示范」：点它展开一块会动的画面，再点收起。画面一帧只能画一块，
+        // 所以同一时间只开一式的，点另一式的就换过去。
+        String id = named.reference().getId();
+        var scene = CodexDemos.find(id);
+        if (scene.isEmpty()) {
+            return;
+        }
+        boolean open = id.equals(openDemo);
+        String text = get("codex.demo.show", "示范 ▸");
+        if (open) {
+            text = get("codex.demo.hide", "示范 ▾");
+        }
+        var toggleLabel = label(text, paper(ThemeTokens.ACCENT), GAP * 2);
+        toggleLabel.cursorStyle(io.wispforest.owo.ui.core.CursorStyle.HAND);
+        toggleLabel.mouseDown().subscribe((event, doubleClick) -> {
+            toggleDemo.accept(id);
+            return true;
+        });
+        block.child(toggleLabel);
+        if (open) {
+            var component = new SceneComponent(CodexDemos.script(scene.get(), id), SceneTheme.PAPER);
+            component.id(DEMO_ID);
+            component.sizing(Sizing.fixed(Math.max(1, width - GAP * 2)), Sizing.fixed(DEMO_HEIGHT));
+            component.margins(io.wispforest.owo.ui.core.Insets.left(GAP * 2));
+            block.child(component);
         }
     }
 

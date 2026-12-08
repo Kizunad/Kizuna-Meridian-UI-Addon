@@ -11,6 +11,7 @@ public final class CodexClient implements ClientModInitializer {
     public void onInitializeClient() {
         // 功法库的物品只发翻开事件，书页和小卡都在这里登记。
         CodexMoments.initialize();
+        CodexDemos.register();
         TechniqueCodex.OPEN.register(CodexScreen::open);
         // 功法库只生成说明行，由界面框架把它们接到状态图标的名字和时间下面。
         StatusNotes.register(TechniqueEffectTooltips::lines);

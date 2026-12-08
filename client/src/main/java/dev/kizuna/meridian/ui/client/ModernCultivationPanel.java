@@ -69,6 +69,7 @@ final class ModernCultivationPanel implements CultivationPanel {
         canvas = new BreathingCanvas(scene, sender);
         canvas.captions(BreathingCanvas.Captions.TIGHT);
         session = new BreathingSession(canvas, sender);
+        canvas.demoChanged(this::rearrange);
         automatic = new ModernLayerToggle(I18n.get("meridian_ui.breath.automatic"),
                 session::automaticSelected, session::toggleAutomatic).compact();
         automatic.id("breathing-automatic");
@@ -249,12 +250,30 @@ final class ModernCultivationPanel implements CultivationPanel {
         return GAP + BreathSheet.RESERVE_HEIGHT + LINE + GAP + BUTTON_HEIGHT + FOOT_GAP + noteHeight + LINE + PADDING;
     }
 
+    private void rearrange() {
+        // 示范开了或者收了：照现在的窗口大小重排一遍。窗口还没排过版时不用管，第一次排版自己会看有没有示范。
+        if (width > 0 && height > 0) {
+            arrange(width, height);
+        }
+    }
+
     private void arrange(int nextWidth, int nextHeight) {
         // 下面几行高度固定、自下而上留位，剩下的都给场景。
         width = nextWidth;
         height = nextHeight;
         MeridianTheme.apply(content);
         int inner = Math.max(1, width - PADDING * 2);
+        if (canvas.demo().isPresent()) {
+            // 放示范时画面占满窗口：缺省的窗口很矮，下面几行不让出来，示范的画面只剩一条缝。
+            // 其余各件挪到内容区下沿以外，owo 不画出了父组件范围的子组件，鼠标也到不了；收起示范再排回来。
+            int full = Math.max(1, height - PADDING * 2);
+            MeridianPanel.place(well, PADDING, PADDING, inner, full);
+            MeridianPanel.place(canvas, PADDING + 1, PADDING + 1, inner - 2, full - 2);
+            for (var aside : List.of(emblem, notice, reserve, air, qi, automatic, action, note, hint)) {
+                MeridianPanel.place(aside, PADDING, height + PADDING, 1, 1);
+            }
+            return;
+        }
         noteLines = noteText(inner).size();
         int wellHeight = Math.max(1, height - PADDING - belowWell(noteLines));
         MeridianPanel.place(well, PADDING, PADDING, inner, wellHeight);

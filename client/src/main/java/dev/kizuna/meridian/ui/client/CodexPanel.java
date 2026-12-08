@@ -2,6 +2,7 @@ package dev.kizuna.meridian.ui.client;
 
 import static dev.kizuna.meridian.ui.client.WindowText.get;
 
+import dev.kizuna.inventoryui.client.scene.SceneComponent;
 import dev.kizuna.inventoryui.theme.ThemeTokens;
 import dev.kizuna.meridian.combat.fabric.client.CombatSlotAccess;
 import io.wispforest.owo.ui.component.LabelComponent;
@@ -37,6 +38,8 @@ final class CodexPanel extends FlowLayout implements AutoCloseable {
     private final CodexCatalog catalog = CodexMoments.catalog();
     private CodexProgress progress;
     private final java.util.Set<String> expanded = new java.util.HashSet<>();
+    /** 正开着示范的那一式；空串是都没开。 */
+    private String openDemo = "";
     private String selectedBook;
     private int arrangedWidth = -1;
     private int arrangedHeight = -1;
@@ -186,8 +189,20 @@ final class CodexPanel extends FlowLayout implements AutoCloseable {
                 book.get().volumes().size());
         title.text(Component.literal(heading));
         title.color(Color.ofArgb(paper(ThemeTokens.ACCENT)));
-        new CodexPage(page, progress, catalog, Math.max(1, pageWidth - SCROLLBAR_SPACE), expanded, this::toggle)
-                .fill(book.get());
+        new CodexPage(page, progress, catalog, Math.max(1, pageWidth - SCROLLBAR_SPACE), expanded, this::toggle,
+                openDemo, this::toggleDemo).fill(book.get());
+    }
+
+    /** 展开或收起某一式的立体示范；已经开着别的式的就换过去。 */
+    void toggleDemo(String techniqueId) {
+        // 和展开全文一样只在本窗口里记；重排书页时旧的那块示范随组件一起撤掉。
+        openDemo = openDemo.equals(techniqueId) ? "" : techniqueId;
+        rebuildPage();
+    }
+
+    /** 书页上正开着的那块示范；没开时为空。 */
+    java.util.Optional<SceneComponent> demo() {
+        return java.util.Optional.ofNullable(page.childById(SceneComponent.class, CodexPage.DEMO_ID));
     }
 
     private void toggle(String volumeId) {
@@ -244,6 +259,8 @@ final class CodexPanel extends FlowLayout implements AutoCloseable {
             return;
         }
         closed = true;
+        // 开着的示范连同它的假人一起收掉；窗口关闭不一定经过组件的撤除。
+        demo().ifPresent(component -> component.pane().close());
         CodexMoments.viewed(selectedBook);
         try {
             subscription.close();

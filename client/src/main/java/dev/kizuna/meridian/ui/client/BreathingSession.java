@@ -27,6 +27,19 @@ final class BreathingSession {
     BreathingSession(BreathingCanvas canvas, Consumer<BreathControl> sender) {
         this.canvas = canvas;
         this.sender = sender;
+        canvas.demoToggle(this::toggleTutorial);
+    }
+
+    private void toggleTutorial() {
+        // 画布右上角的「示范」：没在吐纳时随时能再看一遍，再点收起。收起只是收起，不开始吐纳。
+        if (view != null && view.getBreathing().getActive()) {
+            return;
+        }
+        tutorial = !tutorial;
+        canvas.tutorial(tutorial);
+        if (!tutorial) {
+            BreathingTutorial.remember();
+        }
     }
 
     void toggleAutomatic() {

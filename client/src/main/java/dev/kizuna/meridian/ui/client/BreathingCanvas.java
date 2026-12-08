@@ -1,6 +1,8 @@
 package dev.kizuna.meridian.ui.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import dev.kizuna.inventoryui.client.scene.SceneBackdrop;
+import dev.kizuna.inventoryui.scene.SceneFrame;
 import dev.kizuna.meridian.protocol.pb.BreathingMessages.*;
 import dev.kizuna.meridian.protocol.pb.GatheringMessages.GatheringView;
 import dev.kizuna.meridian.protocol.pb.PresentationMessages.*;
@@ -9,6 +11,8 @@ import io.wispforest.owo.ui.core.OwoUIGraphics;
 import io.wispforest.owo.ui.core.UIComponent.FocusSource;
 import io.wispforest.owo.ui.core.Sizing;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import org.joml.Matrix3x2f;
@@ -34,6 +38,8 @@ public final class BreathingCanvas extends BaseUIComponent {
     private static final int TIGHT_MARGIN = 3;
     private static final int TIGHT_LINE_GAP = 1;
     private static final double TIGHT_DISTANCE = 2.6;
+    private static final int DEMO_MARGIN = 4;
+    private static final int DEMO_TOGGLE_PADDING = 3;
     private static final float[] CIRCLE_X = new float[49];
     private static final float[] CIRCLE_Y = new float[49];
 
@@ -65,7 +71,11 @@ public final class BreathingCanvas extends BaseUIComponent {
     private long frameNanos;
     private double shownAir;
     private double ageSeconds;
+    private double frameSeconds;
     private boolean tutorial;
+    private BreathingDemo demo;
+    private Runnable demoToggle = () -> { };
+    private Runnable demoChanged = () -> { };
     private Captions captions = Captions.ROOMY;
     private boolean rotating;
 
@@ -110,11 +120,66 @@ public final class BreathingCanvas extends BaseUIComponent {
     }
 
     public void tutorial(boolean visible) {
-        // 教学阻断呼吸做功，相机仍可观察模型。
+        // 教学阻断呼吸做功，相机仍可观察模型。教学是一段演在这幅画面上的示范；示范数据读不到时退回三行字。
         tutorial = visible;
         held = HOLD;
         audio.stop();
+        closeDemo();
+        if (visible) {
+            demo = BreathingDemo.open(new DemoStage()).orElse(null);
+        }
+        demoChanged.run();
     }
+
+    /** 示范开始放或者收起以后要做的事：窗口这时要重排，放示范时把地方让给画面。 */
+    void demoChanged(Runnable listener) {
+        demoChanged = listener;
+    }
+
+    /** 画布右上角「示范」那两个字被点了以后做什么；由管教学开关的一方给。 */
+    void demoToggle(Runnable toggle) {
+        demoToggle = toggle;
+    }
+
+    /** 正在放的吐纳示范；没在教学或者示范数据读不到时为空。 */
+    java.util.Optional<BreathingDemo> demo() {
+        return java.util.Optional.ofNullable(demo);
+    }
+
+    private void closeDemo() {
+        if (demo != null) {
+            demo.close();
+            demo = null;
+        }
+    }
+
+    /** 示范面板把画面交回来画：照示范这一刻摆出来的呼吸状态画同一具身体。 */
+    private final class DemoStage implements SceneBackdrop {
+        @Override
+        public void paint(GuiGraphicsExtractor graphics, ScreenRectangle area, SceneFrame frame) {
+            Shown shown = demo.shown(frame, view, frameSeconds);
+            submit(graphics, shown, area);
+        }
+
+        @Override
+        public void drag(double dx, double dy) {
+            camera.orbit(dx, dy);
+        }
+
+        @Override
+        public void zoom(double notches) {
+            camera.zoom(notches);
+        }
+    }
+
+    /**
+     * 画面照着什么画：平时是服务端发来的吐纳视图，示范时是示范摆出来的那一刻。
+     *
+     * @param action 这会儿显示成吸、呼还是停
+     * @param airRatio 肺里的气占肺活量的比例
+     * @param displays 各粒子显示在哪，键是粒子编号
+     */
+    record Shown(BreathingView view, BreathAction action, double airRatio, Map<Integer, ParticleDisplay> displays) { }
 
     public BreathingView breathingView() {
         // 附属与交互验收只读服务端投影，不暴露可写身体或粒子模拟器。
@@ -133,6 +198,7 @@ public final class BreathingCanvas extends BaseUIComponent {
     public void dispose() {
         // 窗口拥有自己的画中画纹理，关闭时释放，反复练习不会积累显存。
         meshes.clear();
+        closeDemo();
         audio.close();
         if (renderer != null) {
             renderer.close();
@@ -166,6 +232,7 @@ public final class BreathingCanvas extends BaseUIComponent {
         long now = System.nanoTime();
         double seconds = frameNanos == 0 ? 0 : Math.min(.1, (now - frameNanos) / 1e9);
         frameNanos = now;
+        frameSeconds = seconds;
         ageSeconds += seconds;
         for (ParticleDisplay particle : particles.values()) {
             particle.advance(seconds, now);
@@ -174,21 +241,67 @@ public final class BreathingCanvas extends BaseUIComponent {
         double airRatio = view.getCapacityLiters() > 0 ? shownAir / view.getCapacityLiters() : 0;
         context.fill(x, y, x + width, y + height,
                 MeridianTheme.color(dev.kizuna.inventoryui.theme.ThemeTokens.PREVIEW_BACKGROUND));
-        if (width > 0 && height > 0) {
-            if (renderer == null) {
-                renderer = new BodySceneRenderer();
-            }
-            context.guiRenderState.addPicturesInPictureState(BodySceneRenderer.State.of(renderer, breathingScene(airRatio, now), true,
-                    x, y, x + width, y + height, new Matrix3x2f(context.pose()), context.scissorStack.peek()));
+        if (demo != null) {
+            // 示范面板自己分出画面、说明和按钮几块，画面那一块再交回 DemoStage 画。
+            demo.pane().extract(context, x + DEMO_MARGIN, y + DEMO_MARGIN, Math.max(1, width - DEMO_MARGIN * 2),
+                    Math.max(1, height - DEMO_MARGIN * 2), mouseX, mouseY);
+            drawDemoToggle(context, mouseX, mouseY);
+            return;
         }
+        BreathAction displayedAction = view.getAutomatic() ? view.getAction() : held;
+        submit(context, new Shown(view, displayedAction, airRatio, particles), new ScreenRectangle(x, y, width, height));
         context.enableScissor(x, y, x + width, y + height);
         if (captions == Captions.ROOMY) {
             drawText(context);
         }
         if (tutorial) {
             drawTutorial(context);
+        } else if (!view.getActive()) {
+            drawDemoToggle(context, mouseX, mouseY);
         }
         context.disableScissor();
+    }
+
+    private void submit(GuiGraphicsExtractor graphics, Shown shown, ScreenRectangle area) {
+        // 三维场景提交到画布自己的画中画纹理；平时铺满画布，示范时只占示范面板里画面那一块。
+        if (area.width() <= 0 || area.height() <= 0) {
+            return;
+        }
+        if (renderer == null) {
+            renderer = new BodySceneRenderer();
+        }
+        graphics.guiRenderState.addPicturesInPictureState(BodySceneRenderer.State.of(renderer,
+                breathingScene(shown, System.nanoTime()), true /* perspective */, area.left(), area.top(),
+                area.right(), area.bottom(), new Matrix3x2f(graphics.pose()), graphics.scissorStack.peek()));
+    }
+
+    /** 右上角「示范」那两个字占的地方，界面坐标。 */
+    ScreenRectangle demoToggleArea() {
+        var font = Minecraft.getInstance().font;
+        int labelWidth = font.width(demoToggleLabel()) + DEMO_TOGGLE_PADDING * 2;
+        int labelHeight = font.lineHeight + DEMO_TOGGLE_PADDING * 2;
+        return new ScreenRectangle(x + width - labelWidth - DEMO_MARGIN, y + DEMO_MARGIN, labelWidth, labelHeight);
+    }
+
+    private String demoToggleLabel() {
+        return demo != null ? WindowText.get("breath.demo.hide", "收起示范") : WindowText.get("breath.demo.show", "示范");
+    }
+
+    private void drawDemoToggle(OwoUIGraphics context, int mouseX, int mouseY) {
+        // 右上角两个字：没在吐纳时点一下看示范，示范放着时点一下收起。看过一遍以后也能再看。
+        ScreenRectangle area = demoToggleArea();
+        boolean hovered = area.containsPoint(mouseX, mouseY);
+        MeridianTheme.panel(context, new MeridianTheme.Bounds(area.left(), area.top(), area.width(), area.height()));
+        String token = hovered ? dev.kizuna.inventoryui.theme.ThemeTokens.ACCENT
+                : dev.kizuna.inventoryui.theme.ThemeTokens.TEXT;
+        context.text(Minecraft.getInstance().font, demoToggleLabel(), area.left() + DEMO_TOGGLE_PADDING,
+                area.top() + DEMO_TOGGLE_PADDING, MeridianTheme.color(token), false /* shadow */);
+    }
+
+    private boolean demoToggleHit(MouseButtonEvent click) {
+        // owo 给的是相对画布左上角的位置。
+        return click.button() == 0 && (demo != null || (!tutorial && !view.getActive()))
+                && demoToggleArea().containsPoint((int) (x + click.x()), (int) (y + click.y()));
     }
 
     /** 画布里的字怎么摆。 */
@@ -229,12 +342,13 @@ public final class BreathingCanvas extends BaseUIComponent {
         return WindowText.get("breath.manual_hint", "左吸 · 右呼 · 中键旋转 · 滚轮缩放");
     }
 
-    private BodySceneRenderer.Scene breathingScene(double airRatio, long now) {
+    private BodySceneRenderer.Scene breathingScene(Shown shown, long now) {
         // 姿态、相机和器官矩阵在绘制时定下；场景稍后在透视投影下按相机空间提交。
         ModelPoint intake = scene.presentation().getBreathing().getIntakePoint();
         Vector3f mouth = new Vector3f(intake.getX(), intake.getY(), intake.getZ());
         // 自动呼吸的姿态跟随权威吸呼阶段，不能依赖未按下的手动键。
-        BreathAction displayedAction = view.getAutomatic() ? view.getAction() : held;
+        double airRatio = shown.airRatio();
+        BreathAction displayedAction = shown.action();
         avatar.sample(airRatio, displayedAction == EXHALE);
         avatar.attachment(scene.presentation().getBreathing().getIntakeBone()).transformPosition(mouth);
         Matrix4f viewMatrix = camera.view();
@@ -257,7 +371,7 @@ public final class BreathingCanvas extends BaseUIComponent {
                     openingParticles = openingOverlay.draw(buffer, pose.pose(), bodyMatrix, avatar::attachment, null, now, .005f, true));
             // 粒子上限扣除路线光点；各层按序号依次写入，这里读到的 openingParticles 已是本帧路线叠层的结果。
             collector.order(4).submitCustomGeometry(matrices, BodyRenderTypes.TRIANGLES_TESTED,
-                    (pose, buffer) -> drawParticles(buffer, viewMatrix, displayedAction));
+                    (pose, buffer) -> drawParticles(buffer, viewMatrix, shown));
         };
     }
 
@@ -296,15 +410,17 @@ public final class BreathingCanvas extends BaseUIComponent {
         }
     }
 
-    private void drawParticles(VertexConsumer buffer, Matrix4f viewMatrix, BreathAction displayedAction) {
+    private void drawParticles(VertexConsumer buffer, Matrix4f viewMatrix, Shown shown) {
         // 粒子是三维位置上朝向相机的面片，深度测试负责身体前后遮挡。
+        BreathingView view = shown.view();
+        BreathAction displayedAction = shown.action();
         int drawnParticles = 0;
         for (BreathParticle particle : view.getParticlesList()) {
             // 真正捕获仍读取完整服务端粒子集合，上限只裁剪装饰绘制。
             if (drawnParticles++ >= Math.max(0, EffectSettings.particleLimit() - openingParticles)) {
                 break;
             }
-            ParticleDisplay display = particles.get(particle.getId());
+            ParticleDisplay display = shown.displays().get(particle.getId());
             if (display == null) {
                 continue;
             }
@@ -331,13 +447,14 @@ public final class BreathingCanvas extends BaseUIComponent {
         boolean flowing = view.getActive() && displayedAction != HOLD && view.getAction() == displayedAction;
         if (!EffectSettings.reducedMotion() && flowing && ((displayedAction == INHALE && view.getAirLiters() < view.getCapacityLiters())
                 || (displayedAction == EXHALE && view.getAirLiters() > 0))) {
-            drawAirflow(buffer, viewMatrix, displayedAction);
+            drawAirflow(buffer, viewMatrix, displayedAction, view.getAutomatic());
         }
     }
 
-    private void drawAirflow(VertexConsumer buffer, Matrix4f viewMatrix, BreathAction displayedAction) {
+    private void drawAirflow(VertexConsumer buffer, Matrix4f viewMatrix, BreathAction displayedAction,
+                             boolean automatic) {
         // 自动模式固定朝正前方，与权威气流一致；手动模式跟随玩家瞄准。
-        Vector3f direction = view.getAutomatic() ? new Vector3f(0, 0, 1) : BreathingCamera.world(aim.x, aim.y, aim.z);
+        Vector3f direction = automatic ? new Vector3f(0, 0, 1) : BreathingCamera.world(aim.x, aim.y, aim.z);
         if (direction.lengthSquared() < .0001f) {
             direction.set(0, 0, 1);
         }
@@ -420,10 +537,22 @@ public final class BreathingCanvas extends BaseUIComponent {
         buffer.addVertex(from.x + offsetX, from.y + offsetY, from.z).setColor(color);
     }
 
-    private static final class ParticleDisplay {
+    static final class ParticleDisplay {
         private final Vector3f position = new Vector3f();
         private final Vector3f target = new Vector3f();
         private final Vector3f velocity = new Vector3f();
+
+        /** 示范用：直接摆到这个位置，拖尾按这个速度画；不走接收和外推。 */
+        void place(Vector3f where, Vector3f speed) {
+            position.set(where);
+            target.set(where);
+            velocity.set(speed);
+        }
+
+        Vector3f position() {
+            return position;
+        }
+
         private final Vector3f predicted = new Vector3f();
         private long receivedNanos;
         private int generation = -1;
@@ -512,6 +641,13 @@ public final class BreathingCanvas extends BaseUIComponent {
     public boolean onMouseDown(MouseButtonEvent click, boolean doubled) {
         // 中键随时旋转，未开始时左键也可观察；吸呼保持左右键操作。
         int button = click.button();
+        if (demoToggleHit(click)) {
+            demoToggle.run();
+            return true;
+        }
+        if (demo != null) {
+            return demo.pane().mouseClicked(x + click.x(), y + click.y(), button);
+        }
         if (button == 2 || (!view.getActive() && !tutorial && button == 0)) {
             rotating = true;
             held = HOLD;
@@ -533,6 +669,9 @@ public final class BreathingCanvas extends BaseUIComponent {
     @Override
     public boolean onMouseDrag(MouseButtonEvent click, double dx, double dy) {
         // 观察旋转与引导分别处理，旋转不会改变已经发出的气流方向。
+        if (demo != null) {
+            return demo.pane().mouseDragged(dx, dy);
+        }
         if (rotating) {
             camera.orbit(dx, dy);
             return true;
@@ -547,6 +686,9 @@ public final class BreathingCanvas extends BaseUIComponent {
     @Override
     public boolean onMouseScroll(double mouseX, double mouseY, double amount) {
         // 缩放只调整观察距离，不影响呼吸能力或服务端频率。
+        if (demo != null && demo.pane().mouseScrolled(x + mouseX, y + mouseY, amount)) {
+            return true;
+        }
         camera.zoom(amount);
         return true;
     }
@@ -555,6 +697,9 @@ public final class BreathingCanvas extends BaseUIComponent {
     public boolean onMouseUp(MouseButtonEvent click) {
         // 旋转和吸呼分别清理，双键交替不被旧按键释放打断。
         int button = click.button();
+        if (demo != null) {
+            demo.pane().mouseReleased();
+        }
         if (rotating) {
             rotating = false;
             return true;

@@ -353,8 +353,8 @@ tasks.named('runCodexTest') {
 
 // 吐纳窗口在真实完整装配客户端里连拍，测试入口不进入发行 JAR。两个场景共用一个源码集，
 // 运行任务用系统属性点名：element 到下界自动吐纳 5 分钟看攒五行真元；
-// reject 先把经脉灌满看纳不进时写不写原因，再清空看那行消失。
-def breathScenes = [element: '吐纳攒五行真元', reject: '吐纳纳不进时写原因']
+// reject 先把经脉灌满看纳不进时写不写原因，再清空看那行消失；demo 点开手动吐纳的示范放一遍。
+def breathScenes = [element: '吐纳攒五行真元', reject: '吐纳纳不进时写原因', demo: '手动吐纳的示范']
 sourceSets {
     breathTest {
         compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output

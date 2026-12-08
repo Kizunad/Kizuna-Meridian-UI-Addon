@@ -89,6 +89,9 @@ public final class MeridianPanel {
                     dev.kizuna.meridian.ui.api.MeridianSceneExtension.required().meridianGuide()));
             scenePane.child(canvas);
             content.child(actions);
+            // 生物附属给了开脉示范时，画布右上角多一个「示范」。
+            dev.kizuna.meridian.ui.api.MeridianSceneExtension.required().meridianDemo()
+                    .ifPresent(canvas::demoSource);
         }
     }
 

@@ -1,0 +1,203 @@
+{
+  "title": "demo.meridian_ui.breath.title",
+  "steps": [
+    {
+      "text": "demo.meridian_ui.breath.inhale",
+      "detail": "demo.meridian_ui.breath.inhale.detail",
+      "ticks": 70,
+      "actions": [
+        {
+          "do": "key",
+          "key": "key.mouse.left",
+          "label": "demo.meridian_ui.breath.label.hold",
+          "press_at": 0.12
+        },
+        {
+          "do": "value",
+          "name": "flow",
+          "value": [
+            1,
+            1
+          ],
+          "from": 0.12
+        },
+        {
+          "do": "value",
+          "name": "air",
+          "value": [
+            0.15,
+            0.85
+          ],
+          "from": 0.12
+        },
+        {
+          "do": "value",
+          "name": "pull",
+          "value": [
+            0,
+            1
+          ],
+          "from": 0.12
+        }
+      ]
+    },
+    {
+      "text": "demo.meridian_ui.breath.exhale",
+      "detail": "demo.meridian_ui.breath.exhale.detail",
+      "ticks": 60,
+      "actions": [
+        {
+          "do": "key",
+          "key": "key.mouse.right",
+          "label": "demo.meridian_ui.breath.label.hold",
+          "press_at": 0.12
+        },
+        {
+          "do": "value",
+          "name": "pull",
+          "value": [
+            0,
+            0
+          ],
+          "to": 0.05
+        },
+        {
+          "do": "value",
+          "name": "flow",
+          "value": [
+            -1,
+            -1
+          ],
+          "from": 0.12
+        },
+        {
+          "do": "value",
+          "name": "air",
+          "value": [
+            0.85,
+            0.15
+          ],
+          "from": 0.12
+        },
+        {
+          "do": "value",
+          "name": "pull",
+          "value": [
+            0,
+            -1
+          ],
+          "from": 0.12
+        }
+      ]
+    },
+    {
+      "text": "demo.meridian_ui.breath.full",
+      "detail": "demo.meridian_ui.breath.full.detail",
+      "ticks": 90,
+      "actions": [
+        {
+          "do": "value",
+          "name": "pull",
+          "value": [
+            0,
+            0
+          ],
+          "to": 0.05
+        },
+        {
+          "do": "value",
+          "name": "air",
+          "value": [
+            1,
+            1
+          ],
+          "to": 0.5
+        },
+        {
+          "do": "key",
+          "key": "key.mouse.left",
+          "label": "demo.meridian_ui.breath.label.full",
+          "press_at": 0.2,
+          "to": 0.48
+        },
+        {
+          "do": "value",
+          "name": "flow",
+          "value": [
+            1,
+            1
+          ],
+          "from": 0.1,
+          "to": 0.48
+        },
+        {
+          "do": "key",
+          "key": "key.mouse.right",
+          "label": "demo.meridian_ui.breath.label.hold",
+          "press_at": 0.2,
+          "from": 0.52
+        },
+        {
+          "do": "value",
+          "name": "flow",
+          "value": [
+            0,
+            0
+          ],
+          "from": 0.48,
+          "to": 0.6
+        },
+        {
+          "do": "value",
+          "name": "flow",
+          "value": [
+            -1,
+            -1
+          ],
+          "from": 0.6
+        },
+        {
+          "do": "value",
+          "name": "air",
+          "value": [
+            1,
+            0.25
+          ],
+          "from": 0.6
+        },
+        {
+          "do": "value",
+          "name": "pull",
+          "value": [
+            0,
+            -0.6
+          ],
+          "from": 0.6
+        }
+      ]
+    },
+    {
+      "text": "demo.meridian_ui.breath.release",
+      "detail": "demo.meridian_ui.breath.release.detail",
+      "ticks": 50,
+      "actions": [
+        {
+          "do": "value",
+          "name": "flow",
+          "value": [
+            0,
+            0
+          ]
+        },
+        {
+          "do": "value",
+          "name": "pull",
+          "value": [
+            -0.6,
+            0
+          ]
+        }
+      ]
+    }
+  ]
+}

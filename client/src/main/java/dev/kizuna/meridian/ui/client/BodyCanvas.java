@@ -4,12 +4,18 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import dev.kizuna.meridian.protocol.pb.BodyMessages.*;
 import dev.kizuna.inventoryui.client.component.ModelPreviewCamera;
+import dev.kizuna.inventoryui.client.scene.SceneBackdrop;
+import dev.kizuna.inventoryui.client.scene.ScenePane;
+import dev.kizuna.inventoryui.scene.SceneFrame;
+import dev.kizuna.inventoryui.theme.ThemeTokens;
 import dev.kizuna.meridian.protocol.pb.PresentationMessages.*;
 import dev.kizuna.meridian.ui.api.MeridianRouteProvider;
 import io.wispforest.owo.ui.base.BaseUIComponent;
 import io.wispforest.owo.ui.core.OwoUIGraphics;
 import io.wispforest.owo.ui.core.Sizing;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -29,6 +35,8 @@ import java.util.List;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /** 通用三角网格画布，复用 Inventory UI 的相机，实现身体对象的精确面选取。 */
@@ -38,6 +46,16 @@ public final class BodyCanvas extends BaseUIComponent {
     private static final double CLICK_DISTANCE_PIXELS = 4;
     private static final int CIRCUIT_IMAGE_SIZE = 28;
     private static final int CIRCUIT_TEXTURE_SIZE = 32;
+    private static final int DEMO_MARGIN = 4;
+    private static final int DEMO_TOGGLE_PADDING = 3;
+    /** 示范时左下角的横条：条宽、条高、行距和条到字的间隔、离画面边的距离、刻度线比条多出的一截。 */
+    private static final int GAUGE_WIDTH = 70;
+    private static final int GAUGE_HEIGHT = 5;
+    private static final int GAUGE_GAP = 4;
+    private static final int GAUGE_INSET = 6;
+    private static final int GAUGE_LINE_OVERHANG = 1;
+    /** 横条跌到刻度线以下时的颜色。 */
+    private static final int GAUGE_LOW = 0xFFD0565E;
     private final Consumer<BodyVisual> selection;
     private final Runnable showOverview;
     private final ModelPreviewCamera camera = new ModelPreviewCamera();
@@ -59,6 +77,13 @@ public final class BodyCanvas extends BaseUIComponent {
     private List<Marker> markers = List.of();
     private int transitColor = 0xFFFFE48A;
     private Identifier circuitImage;
+    private Identifier demoScene;
+    private OpeningDemo demo;
+    private OpeningDemo.Moment demoMoment;
+    private BodyScene openingSource;
+    private BodySnapshot realBody;
+    private long frameNanos;
+    private float frameSeconds;
 
     public void circuitImage(Identifier texture) {
         // 生物附属提供气团贴图，位置始终从真实闭环在途读取。
@@ -101,6 +126,7 @@ public final class BodyCanvas extends BaseUIComponent {
     public void dispose() {
         // 画中画纹理属于本画布，窗口关闭时释放，反复打开不会积累显存。
         disposal.run();
+        closeDemo();
         meshes.clear();
         if (renderer != null) {
             renderer.close();
@@ -109,8 +135,17 @@ public final class BodyCanvas extends BaseUIComponent {
     }
 
     public void opening(BodyScene scene, BodySnapshot body) {
+        // 示范放着的时候画面是示范摆出来的；真实身体的新快照先记下，收起示范时照最新的摆回来。
+        openingSource = scene;
+        realBody = body;
+        if (demo == null) {
+            openingOverlay.update(body);
+            showOpening(scene, body);
+        }
+    }
+
+    private void showOpening(BodyScene scene, BodySnapshot body) {
         // 经脉窗口复用站姿几何；颜色只读取服务端开拓进度，不按本地时间判成功。
-        openingOverlay.update(body);
         if (flow == null) {
             // 路线是必需接线；装配错误直接拒绝，避免静默画出另一套人体流向。
             List<MeridianRouteProvider> providers = FabricLoader.getInstance()
@@ -134,6 +169,143 @@ public final class BodyCanvas extends BaseUIComponent {
             storedFraction.put(state.getId(), QiDisplay.storageFraction(state.getLumenQi(), capacity));
         }
         flow.update(body);
+    }
+
+    /** 这幅画布右上角的「示范」放哪一段开脉示范；不给就没有这个入口。 */
+    void demoSource(Identifier scene) {
+        demoScene = java.util.Objects.requireNonNull(scene);
+    }
+
+    /** 正在放的开脉示范的面板；没在放时为空。 */
+    public Optional<ScenePane> demoPane() {
+        return Optional.ofNullable(demo).map(OpeningDemo::pane);
+    }
+
+    /** 右上角「示范」被点了：没在放就放，在放就收起。玩家自己正在开脉、或者画面上没有经脉可演时不放。 */
+    public void toggleDemo() {
+        if (demo != null) {
+            closeDemo();
+            // 照真实身体最新的样子摆回来。
+            openingOverlay.update(realBody);
+            showOpening(openingSource, realBody);
+            return;
+        }
+        if (!demoOffered()) {
+            return;
+        }
+        Set<String> shown = visible.stream().filter(node -> node.getTargetKind() == BodyTargetKind.MERIDIAN)
+                .map(BodyVisual::getTargetId).collect(java.util.stream.Collectors.toSet());
+        demo = OpeningDemo.target(realBody, shown)
+                .flatMap(target -> OpeningDemo.open(demoScene, target, new DemoStage()))
+                .orElse(null);
+    }
+
+    private boolean demoOffered() {
+        // 经脉窗口给了示范、身体已经摆上来、玩家自己没在开脉，三样都有才有这个入口。
+        return demoScene != null && flow != null && realBody != null
+                && !OpeningFeedback.active(realBody.getOpeningTask());
+    }
+
+    private void closeDemo() {
+        if (demo != null) {
+            demo.close();
+            demo = null;
+            demoMoment = null;
+        }
+    }
+
+    /** 示范面板把画面交回来画：照示范这一刻摆出来的身体，画平时那幅经脉图。 */
+    private final class DemoStage implements SceneBackdrop {
+        @Override
+        public void paint(GuiGraphicsExtractor graphics, ScreenRectangle area, SceneFrame frame) {
+            if (area.width() <= 0 || area.height() <= 0) {
+                return;
+            }
+            OpeningDemo.Moment moment = demo.moment(frame);
+            if (!moment.equals(demoMoment)) {
+                // 这一刻和上一帧不一样才重摆身体，走的是真实快照到达时的同一条路。
+                demoMoment = moment;
+                BodySnapshot shown = demo.body(moment, realBody);
+                openingOverlay.update(shown, moment.margin());
+                showOpening(openingSource, shown);
+            }
+            if (renderer == null) {
+                renderer = new BodySceneRenderer();
+            }
+            Matrix4f model = modelTransform(area.width(), area.height());
+            graphics.guiRenderState.addPicturesInPictureState(BodySceneRenderer.State.of(renderer,
+                    openingScene(frameNanos, frameSeconds, model), false /* perspective */, area.left(), area.top(),
+                    area.right(), area.bottom(), new Matrix3x2f(graphics.pose()), graphics.scissorStack.peek()));
+        }
+
+        @Override
+        public void drag(double dx, double dy) {
+            camera.drag(dx, dy);
+        }
+
+        @Override
+        public void zoom(double notches) {
+            camera.scroll(notches);
+        }
+    }
+
+    private void drawGauges(OwoUIGraphics context, ScreenRectangle area, List<OpeningDemo.Gauge> gauges) {
+        // 横条从画面左下角往上排，名字和百分数写在条的右边，底下垫一块面板；跌到刻度线以下的条变红。
+        if (gauges.isEmpty()) {
+            return;
+        }
+        var font = Minecraft.getInstance().font;
+        int rowHeight = font.lineHeight + GAUGE_GAP;
+        int labelWidth = gauges.stream().mapToInt(gauge -> font.width(gauge.label())).max().orElse(0);
+        int left = area.left() + GAUGE_INSET;
+        int top = area.bottom() - GAUGE_INSET - gauges.size() * rowHeight;
+        MeridianTheme.panel(context, new MeridianTheme.Bounds(left - GAUGE_GAP, top - GAUGE_GAP,
+                GAUGE_WIDTH + labelWidth + GAUGE_GAP * 3, gauges.size() * rowHeight + GAUGE_GAP));
+        for (OpeningDemo.Gauge gauge : gauges) {
+            int barTop = top + (font.lineHeight - GAUGE_HEIGHT) / 2;
+            int filled = (int) Math.round(GAUGE_WIDTH * gauge.value());
+            int fill = gauge.low() ? GAUGE_LOW : MeridianTheme.color(ThemeTokens.PROGRESS_FILL);
+            context.fill(left, barTop, left + GAUGE_WIDTH, barTop + GAUGE_HEIGHT,
+                    MeridianTheme.color(ThemeTokens.PROGRESS_TRACK));
+            context.fill(left, barTop, left + filled, barTop + GAUGE_HEIGHT, fill);
+            if (gauge.line() > 0) {
+                int lineLeft = left + (int) Math.round(GAUGE_WIDTH * gauge.line());
+                context.fill(lineLeft, barTop - GAUGE_LINE_OVERHANG, lineLeft + 1,
+                        barTop + GAUGE_HEIGHT + GAUGE_LINE_OVERHANG, MeridianTheme.color(ThemeTokens.TEXT));
+            }
+            context.text(font, gauge.label(), left + GAUGE_WIDTH + GAUGE_GAP, top,
+                    MeridianTheme.color(ThemeTokens.TEXT), false /* shadow */);
+            top += rowHeight;
+        }
+    }
+
+    /** 右上角「示范」那两个字占的地方，界面坐标。 */
+    public ScreenRectangle demoToggleArea() {
+        var font = Minecraft.getInstance().font;
+        int labelWidth = font.width(demoToggleLabel()) + DEMO_TOGGLE_PADDING * 2;
+        int labelHeight = font.lineHeight + DEMO_TOGGLE_PADDING * 2;
+        return new ScreenRectangle(x + width - labelWidth - DEMO_MARGIN, y + DEMO_MARGIN, labelWidth, labelHeight);
+    }
+
+    private String demoToggleLabel() {
+        return demo != null ? WindowText.get("opening.demo.hide", "收起示范")
+                : WindowText.get("opening.demo.show", "示范");
+    }
+
+    private void drawDemoToggle(OwoUIGraphics context, int mouseX, int mouseY) {
+        // 右上角两个字：点一下看示范，示范放着时点一下收起。
+        ScreenRectangle area = demoToggleArea();
+        boolean hovered = area.containsPoint(mouseX, mouseY);
+        MeridianTheme.panel(context, new MeridianTheme.Bounds(area.left(), area.top(), area.width(), area.height()));
+        String token = hovered ? ThemeTokens.ACCENT : ThemeTokens.TEXT;
+        context.text(Minecraft.getInstance().font, demoToggleLabel(), area.left() + DEMO_TOGGLE_PADDING,
+                area.top() + DEMO_TOGGLE_PADDING, MeridianTheme.color(token), false /* shadow */);
+    }
+
+    private boolean demoToggleHit(MouseButtonEvent click) {
+        // owo 给的是相对画布左上角的位置。
+        return click.button() == 0 && (demo != null || demoOffered())
+                && demoToggleArea().containsPoint((int) (x + click.x()), (int) (y + click.y()));
     }
 
     public void bodyEffects(BodySnapshot body) {
@@ -216,9 +388,14 @@ public final class BodyCanvas extends BaseUIComponent {
 
     private Matrix4f modelTransform() {
         // 绘制与命中共享相同矩阵，防止缩放、旋转或聚焦后选错部位。
-        float scale = camera.scale(bounds, width, height);
+        return modelTransform(width, height);
+    }
+
+    private Matrix4f modelTransform(int stageWidth, int stageHeight) {
+        // 平时画面铺满画布；示范时只占示范面板里画面那一块，模型照那一块的大小摆在它中间。
+        float scale = camera.scale(bounds, stageWidth, stageHeight);
         Vec3 center = camera.center(bounds);
-        return new Matrix4f().translation(width / 2f, height / 2f, 0)
+        return new Matrix4f().translation(stageWidth / 2f, stageHeight / 2f, 0)
                 .scale(scale, -scale, scale * DEPTH_SCALE)
                 .rotateX((float) Math.toRadians(camera.pitch())).rotateY((float) Math.toRadians(camera.yaw()))
                 .translate((float) -center.x, (float) -center.y, (float) -center.z);
@@ -235,12 +412,25 @@ public final class BodyCanvas extends BaseUIComponent {
             camera.advance(elapsedSeconds);
         }
         previousFrame = now;
+        frameNanos = now;
+        frameSeconds = elapsedSeconds;
         // 模型画进画布自己的画中画纹理，独立深度；底色先填，纹理随后按 GUI 顺序叠上，文字和浮窗不受模型深度影响。
         context.fill(x, y, x + width, y + height,
                 MeridianTheme.color(dev.kizuna.inventoryui.theme.ThemeTokens.PREVIEW_BACKGROUND));
+        if (demo != null) {
+            // 示范面板自己分出画面、说明和按钮几块，画面那一块再交回 DemoStage 画；横条叠在画面那一块上。
+            // 「收起示范」单占最上面一行，面板从它下面排起：面板右边是步骤列表，不能让那几个字压在第一步上。
+            ScenePane pane = demo.pane();
+            int paneTop = demoToggleArea().bottom() + DEMO_MARGIN;
+            pane.extract(context, x + DEMO_MARGIN, paneTop, Math.max(1, width - DEMO_MARGIN * 2),
+                    Math.max(1, y + height - DEMO_MARGIN - paneTop), mouseX, mouseY);
+            pane.view().lastFrame().ifPresent(frame -> drawGauges(context, pane.stageArea(), demo.gauges(frame)));
+            drawDemoToggle(context, mouseX, mouseY);
+            return;
+        }
         BodySceneRenderer.Scene scene;
         if (flow != null) {
-            scene = openingScene(now, elapsedSeconds);
+            scene = openingScene(now, elapsedSeconds, modelTransform());
         } else {
             scene = inspectionScene(now);
         }
@@ -254,6 +444,9 @@ public final class BodyCanvas extends BaseUIComponent {
         context.guiRenderState.addPicturesInPictureState(BodySceneRenderer.State.of(renderer, scene, false,
                 x, y, x + width, y + height, new Matrix3x2f(context.pose()), context.scissorStack.peek()));
         drawCircuitImages(context, now);
+        if (demoOffered()) {
+            drawDemoToggle(context, mouseX, mouseY);
+        }
     }
 
     private void drawCircuitImages(OwoUIGraphics context, long now) {
@@ -315,9 +508,8 @@ public final class BodyCanvas extends BaseUIComponent {
         };
     }
 
-    private BodySceneRenderer.Scene openingScene(long now, float elapsedSeconds) {
+    private BodySceneRenderer.Scene openingScene(long now, float elapsedSeconds, Matrix4f model) {
         // 静态网格只算一次，逐帧只改变相机、颜色和少量光点；亮度平滑在绘制时推进，场景只读结果。
-        Matrix4f model = modelTransform();
         var tints = new ArrayList<Tint>();
         // 黑色透明表层先画，经脉后画，内部路线始终可见且只有经脉参与选取。
         for (BodyVisual node : visible) {
@@ -457,6 +649,14 @@ public final class BodyCanvas extends BaseUIComponent {
     public boolean onMouseDown(MouseButtonEvent click, boolean doubled) {
         // 左键点击与旋转共用入口，释放时按累计移动量区分操作。
         int button = click.button();
+        if (demoToggleHit(click)) {
+            toggleDemo();
+            return true;
+        }
+        if (demo != null) {
+            // 示范放着时，鼠标交给示范面板：点按钮、拖着转、滚轮缩放，不选经脉。
+            return demo.pane().mouseClicked(x + click.x(), y + click.y(), button);
+        }
         if (button == 0) {
             dragging = true;
             draggedPixels = 0;
@@ -472,6 +672,9 @@ public final class BodyCanvas extends BaseUIComponent {
     @Override
     public boolean onMouseDrag(MouseButtonEvent click, double dx, double dy) {
         // 超过点击阈值后仅旋转，不在释放时额外触发选中。
+        if (demo != null) {
+            return demo.pane().mouseDragged(dx, dy);
+        }
         if (dragging && click.button() == 0) {
             draggedPixels += Math.hypot(dx, dy);
             if (draggedPixels > CLICK_DISTANCE_PIXELS) {
@@ -485,6 +688,10 @@ public final class BodyCanvas extends BaseUIComponent {
     @Override
     public boolean onMouseUp(MouseButtonEvent click) {
         // 命中失败保持原选择，不把背景点击映射为某个默认器官；坐标已相对画布。
+        if (demo != null) {
+            dragging = false;
+            return demo.pane().mouseReleased();
+        }
         boolean handled = dragging && click.button() == 0;
         dragging = false;
         if (handled && draggedPixels <= CLICK_DISTANCE_PIXELS) {
@@ -499,6 +706,9 @@ public final class BodyCanvas extends BaseUIComponent {
     @Override
     public boolean onMouseScroll(double mouseX, double mouseY, double amount) {
         // 缩放限制沿用公共相机，避免极端输入破坏画布。
+        if (demo != null) {
+            return demo.pane().mouseScrolled(x + mouseX, y + mouseY, amount);
+        }
         camera.scroll(amount);
         return true;
     }
@@ -506,6 +716,9 @@ public final class BodyCanvas extends BaseUIComponent {
     @Override
     public boolean onKeyPress(KeyEvent event) {
         // F 只在画布获得焦点时生效，避免抢占聊天框等其他输入组件的快捷键。
+        if (demo != null && demo.pane().keyPressed(event.key())) {
+            return true;
+        }
         if (event.key() == GLFW.GLFW_KEY_F && event.modifiers() == 0) {
             return focusSelected();
         }

@@ -46,6 +46,15 @@ public interface MeridianSceneExtension {
         return "";
     }
 
+    /**
+     * 经脉窗口右上角「示范」放的那一段开脉示范（示范数据的 ID）；不提供时没有这个入口。
+     * 示范演在窗口自己那具身体上，数据用 {@code task}、{@code hold}、{@code opened}、{@code margin}
+     * 和 {@code gauge.<名字>} 这几个数带动画面，写法见 wiki 的 Meridian-Opening 页。
+     */
+    default java.util.Optional<net.minecraft.resources.Identifier> meridianDemo() {
+        return java.util.Optional.empty();
+    }
+
     java.util.List<MeridianAction> actions(BodySnapshot body);
     Session create(BodyScene scene, BodyCanvas canvas);
 
