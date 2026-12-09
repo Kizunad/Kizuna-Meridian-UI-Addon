@@ -24,6 +24,7 @@ import net.minecraft.util.Util;
  * 新版吐纳窗口的正文。自上而下：垫深色底的三维场景（左上角是缩小的灵气徽记，受阻原因压在场景底边），
  * 余力一行带条，空气和纳入一行，「自动」勾选和主按钮一行；勾了自动再多两行代价说明；最底下一行留给悬停时才显示的操作提示。
  * 窗口被拉大时多出来的地方都给场景。状态和按钮的行为与旧版窗口是同一份（BreathingSession）。
+ * 放示范时上面整块给示范，底下只留「自动」勾选和主按钮一行，窗口跟着加高。
  */
 final class ModernCultivationPanel implements CultivationPanel {
     /** 缺省大小下场景那一块的高度。 */
@@ -40,6 +41,11 @@ final class ModernCultivationPanel implements CultivationPanel {
     private static final int TOGGLE_WIDTH = 36;
     private static final int EMBLEM_MARGIN = 2;
     private static final int NOTICE_LINES = 2;
+    /**
+     * 缺省大小下示范那一块的高度：和不放示范时的缺省窗口去掉上下边距一样高，
+     * 示范的画面、按键提示、步骤和翻步按钮才都摆得开。
+     */
+    static final int DEMO_HEIGHT = WELL_HEIGHT + belowWell(0) - PADDING;
     private final WindowRoom room;
     private final BreathingCanvas canvas;
     private final BreathingSession session;
@@ -241,7 +247,7 @@ final class ModernCultivationPanel implements CultivationPanel {
                 Math.max(1, innerWidth));
     }
 
-    private int belowWell(int lines) {
+    private static int belowWell(int lines) {
         // 场景下面依次是：余力一行、空气纳入一行、按钮一行、代价说明（有才占）、提示行。
         int noteHeight = 0;
         if (lines > 0) {
@@ -263,18 +269,11 @@ final class ModernCultivationPanel implements CultivationPanel {
         height = nextHeight;
         MeridianTheme.apply(content);
         int inner = Math.max(1, width - PADDING * 2);
+        noteLines = noteText(inner).size();
         if (canvas.demo().isPresent()) {
-            // 放示范时画面占满窗口：缺省的窗口很矮，下面几行不让出来，示范的画面只剩一条缝。
-            // 其余各件挪到内容区下沿以外，owo 不画出了父组件范围的子组件，鼠标也到不了；收起示范再排回来。
-            int full = Math.max(1, height - PADDING * 2);
-            MeridianPanel.place(well, PADDING, PADDING, inner, full);
-            MeridianPanel.place(canvas, PADDING + 1, PADDING + 1, inner - 2, full - 2);
-            for (var aside : List.of(emblem, notice, reserve, air, qi, automatic, action, note, hint)) {
-                MeridianPanel.place(aside, PADDING, height + PADDING, 1, 1);
-            }
+            arrangeDemo(inner);
             return;
         }
-        noteLines = noteText(inner).size();
         int wellHeight = Math.max(1, height - PADDING - belowWell(noteLines));
         MeridianPanel.place(well, PADDING, PADDING, inner, wellHeight);
         MeridianPanel.place(canvas, PADDING + 1, PADDING + 1, inner - 2, wellHeight - 2);
@@ -290,13 +289,33 @@ final class ModernCultivationPanel implements CultivationPanel {
         MeridianPanel.place(air, PADDING, cellsTop, half, LINE);
         MeridianPanel.place(qi, PADDING + half, cellsTop, inner - half, LINE);
         int buttonTop = cellsTop + LINE + GAP;
+        placeButtons(buttonTop);
+        int noteTop = buttonTop + BUTTON_HEIGHT + FOOT_GAP;
+        MeridianPanel.place(note, PADDING, noteTop, inner, Math.max(1, noteLines * LINE));
+        MeridianPanel.place(hint, PADDING, Math.max(PADDING, height - PADDING - LINE), inner, LINE);
+    }
+
+    private void arrangeDemo(int inner) {
+        // 放示范时上面整块给示范：缺省的窗口很矮，读数那几行不让出来，示范的画面只剩一条缝。
+        // 底下留「自动」勾选和主按钮一行——首次示范是点主按钮点出来的，这时它写着「开始引导」，
+        // 得留在窗口里，再点一下就开始；挪走的话新玩家第一步就找不到从哪开始。
+        // 读数、代价说明和提示行挪到内容区下沿以外，owo 不画出了父组件范围的子组件，鼠标也到不了；收起示范再排回来。
+        int buttonTop = Math.max(PADDING, height - PADDING - BUTTON_HEIGHT);
+        int demoHeight = Math.max(1, buttonTop - GAP - PADDING);
+        MeridianPanel.place(well, PADDING, PADDING, inner, demoHeight);
+        MeridianPanel.place(canvas, PADDING + 1, PADDING + 1, inner - 2, demoHeight - 2);
+        placeButtons(buttonTop);
+        for (var aside : List.of(emblem, notice, reserve, air, qi, note, hint)) {
+            MeridianPanel.place(aside, PADDING, height + PADDING, 1, 1);
+        }
+    }
+
+    private void placeButtons(int buttonTop) {
+        // 「自动」在左，主按钮占满右边；按钮组件四周自带空边，往外让出来。
         MeridianPanel.place(automatic, PADDING, buttonTop, TOGGLE_WIDTH, BUTTON_HEIGHT);
         int buttonLeft = PADDING + TOGGLE_WIDTH + GAP;
         MeridianPanel.place(action, buttonLeft - BUTTON_INSET, buttonTop - BUTTON_INSET,
                 width - PADDING - buttonLeft + BUTTON_INSET * 2, BUTTON_HEIGHT + BUTTON_INSET * 2);
-        int noteTop = buttonTop + BUTTON_HEIGHT + FOOT_GAP;
-        MeridianPanel.place(note, PADDING, noteTop, inner, Math.max(1, noteLines * LINE));
-        MeridianPanel.place(hint, PADDING, Math.max(PADDING, height - PADDING - LINE), inner, LINE);
     }
 
     /** 余力一行现在写的和画的；自动吐纳只看呼吸耐力，条上标出暂停线和恢复线。 */
@@ -422,7 +441,12 @@ final class ModernCultivationPanel implements CultivationPanel {
         if (noteText(Math.max(1, width - PADDING * 2)).size() != noteLines) {
             arrange(width, height);
         }
-        room.content(SHEET_WIDTH, PADDING + WELL_HEIGHT + belowWell(lines));
+        int wanted = PADDING + WELL_HEIGHT + belowWell(lines);
+        if (canvas.demo().isPresent()) {
+            // 示范要的地方不变，按钮一行接在它下面，窗口跟着加高；收起示范窗口回到原来的高度。
+            wanted = PADDING + DEMO_HEIGHT + GAP + BUTTON_HEIGHT + PADDING;
+        }
+        room.content(SHEET_WIDTH, wanted);
     }
 
     @Override

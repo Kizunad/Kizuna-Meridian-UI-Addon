@@ -14,7 +14,10 @@ import java.util.function.Consumer;
 import net.minecraft.resources.Identifier;
 import net.minecraft.client.input.KeyEvent;
 
-/** 旧版界面的吐纳窗口正文：整幅场景，控件叠在场景里。可重复进入；身体预览继续保持只读。 */
+/**
+ * 旧版界面的吐纳窗口正文：整幅场景，控件叠在场景里。可重复进入；身体预览继续保持只读。
+ * 放示范时场景让出底下一条，「自动吐纳」和主按钮并排摆在那一条里，读数先让开。
+ */
 public final class ClassicCultivationPanel implements CultivationPanel {
     private static final int NOTE_PADDING = 6;
     private static final int NOTE_TOP = 4;
@@ -30,14 +33,22 @@ public final class ClassicCultivationPanel implements CultivationPanel {
     private static final int AUTOMATIC_HEIGHT = 27;
     private static final int AUTOMATIC_BOTTOM = 68;
     private static final int COMPACT_AUTOMATIC_BOTTOM = 60;
+    /** 放示范时场景底下让出来摆按钮的那一条有多高。 */
+    private static final int DEMO_FOOT = 34;
+    private static final int DEMO_ACTION_WIDTH = 104;
+    private static final int DEMO_ACTION_HEIGHT = 30;
+    private static final int DEMO_GAP = 6;
     private static final int CENTER = 50;
     private static final int FULL = 100;
     private final FlowLayout root;
     private final BreathingCanvas canvas;
     private final BreathingMeters meters;
     private final BreathingSession session;
+    private final ActionRow action;
     private final LayerToggle automatic;
     private final AutomaticNote automaticNote = new AutomaticNote();
+    private int width;
+    private int height;
 
     public ClassicCultivationPanel(BodyScene scene, Consumer<BreathControl> sender) {
         // XML 提供整幅场景；各控件随后叠加在同一场景内部。
@@ -46,7 +57,8 @@ public final class ClassicCultivationPanel implements CultivationPanel {
         canvas = new BreathingCanvas(scene, sender);
         session = new BreathingSession(canvas, sender);
         content.child(canvas);
-        ActionRow action = new ActionRow(session::actionLabel, session::canAct, session::act);
+        canvas.demoChanged(this::rearrange);
+        action = new ActionRow(session::actionLabel, session::canAct, session::act);
         action.id("breathing-start");
         meters = new BreathingMeters(content, action);
         automatic = new LayerToggle("自动吐纳", session::automaticSelected, session::toggleAutomatic);
@@ -60,14 +72,49 @@ public final class ClassicCultivationPanel implements CultivationPanel {
         root = new BreathingRoot(content);
     }
 
-    private void arrange(int width, int height) {
+    private void rearrange() {
+        // 示范开了或者收了：照现在的窗口大小重排一遍。窗口还没排过版时不用管，第一次排版自己会看有没有示范。
+        if (width > 0 && height > 0) {
+            arrange(width, height);
+        }
+    }
+
+    private void arrange(int nextWidth, int nextHeight) {
         // 紧凑窗口把说明移到纳入量上方，开关仍紧邻开始按钮。
+        width = nextWidth;
+        height = nextHeight;
         meters.arrange(width, height);
+        if (canvas.demo().isPresent()) {
+            arrangeDemo();
+            return;
+        }
+        canvas.verticalSizing(Sizing.fill(FULL));
         boolean compact = width < BreathingMeters.COMPACT_WIDTH;
+        automatic.positioning(Positioning.relative(CENTER, FULL));
         automatic.margins(Insets.bottom(compact ? COMPACT_AUTOMATIC_BOTTOM : AUTOMATIC_BOTTOM));
         int noteWidth = Math.max(NOTE_MIN_WIDTH, Math.min(NOTE_WIDTH, width - NOTE_MARGIN));
         automaticNote.horizontalSizing(Sizing.fixed(noteWidth));
+        automaticNote.positioning(Positioning.relative(CENTER, FULL));
         automaticNote.margins(Insets.bottom(compact ? COMPACT_NOTE_BOTTOM : NOTE_BOTTOM));
+    }
+
+    private void arrangeDemo() {
+        // 示范面板自己要摆画面、按键提示、步骤和翻步按钮，平时叠在场景里的控件不能再压在上面。
+        // 场景让出底下一条，「自动吐纳」和主按钮并排居中摆在那一条里——首次示范是点主按钮点出来的，
+        // 这时它写着「开始引导」，再点一下就开始。读数和代价说明挪到窗口下沿以外，收起示范再排回来；
+        // 自动吐纳的代价在勾选框的悬浮提示里还看得到。
+        canvas.verticalSizing(Sizing.fixed(Math.max(1, height - DEMO_FOOT)));
+        meters.aside(height);
+        int rowLeft = Math.max(0, (width - AUTOMATIC_WIDTH - DEMO_GAP - DEMO_ACTION_WIDTH) / 2);
+        int footTop = Math.max(0, height - DEMO_FOOT);
+        automatic.positioning(Positioning.absolute(rowLeft, footTop + (DEMO_FOOT - AUTOMATIC_HEIGHT) / 2));
+        automatic.margins(Insets.none());
+        action.sizing(Sizing.fixed(DEMO_ACTION_WIDTH), Sizing.fixed(DEMO_ACTION_HEIGHT));
+        action.positioning(Positioning.absolute(rowLeft + AUTOMATIC_WIDTH + DEMO_GAP,
+                footTop + (DEMO_FOOT - DEMO_ACTION_HEIGHT) / 2));
+        action.margins(Insets.none());
+        automaticNote.positioning(Positioning.absolute(0, height));
+        automaticNote.margins(Insets.none());
     }
 
     private final class AutomaticNote extends io.wispforest.owo.ui.base.BaseUIComponent {

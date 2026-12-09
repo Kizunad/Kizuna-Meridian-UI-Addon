@@ -42,6 +42,8 @@ final class BreathingMeters {
     private static final int RESERVE_HEIGHT = 4;
     private static final int STOP_OVERHANG = 3;
     private static final int FOOTER_CLEARANCE = 28;
+    /** 主按钮的下沿离场景底边这么远，底下那一行留给操作提示。 */
+    private static final int ACTION_BOTTOM = 34;
     /** 余力条的下沿：上边距 12、高 24。 */
     private static final int RESERVE_BOTTOM = 36;
     /** 受阻原因紧贴在余力条下面，留 4。 */
@@ -90,7 +92,7 @@ final class BreathingMeters {
         // 各控件晚于画布加入，按子组件顺序绘制在画布之上（owo 0.13 已无 zIndex）。
         action.sizing(Sizing.fixed(120), Sizing.fixed(30));
         action.positioning(Positioning.relative(50, 100));
-        action.margins(Insets.bottom(34));
+        action.margins(Insets.bottom(ACTION_BOTTOM));
         // 灵气徽记放在场景左上角，不和顶上的余力条、底下的肺和纳入量争位置。
         emblem.positioning(Positioning.relative(0, 0));
         emblem.margins(Insets.of(EMBLEM_MARGIN, 0, EMBLEM_MARGIN, 0));
@@ -101,7 +103,14 @@ final class BreathingMeters {
 
     void arrange(int width, int height) {
         // 紧凑场景把纳入量抬到右下按钮上方，避免肺图、按钮和数字争用同一条底边。
+        // 放过示范以后各件是从窗口外排回来的，四边的停靠位置每次都重新定一遍。
         boolean compact = width < COMPACT_WIDTH;
+        reserve.positioning(Positioning.relative(50, 0));
+        air.positioning(Positioning.relative(0, 100));
+        qi.positioning(Positioning.relative(100, 100));
+        emblem.positioning(Positioning.relative(0, 0));
+        action.positioning(Positioning.relative(50, 100));
+        action.margins(Insets.bottom(ACTION_BOTTOM));
         air.sizing(Sizing.fixed(compact ? 72 : 80), Sizing.fixed(84));
         air.margins(Insets.of(0, FOOTER_CLEARANCE, compact ? 6 : 12, 0));
         // 矮窗口里纳入量那一块不能顶到余力条：高度收到放得下的那么多（至少留「纳入」那一行），放不下的明细行不画。
@@ -114,6 +123,18 @@ final class BreathingMeters {
         reserve.horizontalSizing(Sizing.fill(compact ? 78 : 64));
         arrangeNotice(width, compact);
         emblem.margins(Insets.of(compact ? EMBLEM_COMPACT_TOP : EMBLEM_MARGIN, 0, EMBLEM_MARGIN, 0));
+    }
+
+    /**
+     * 放示范时读数都让开：余力、受阻原因、徽记、肺和纳入量挪到场景下沿以外，owo 不画出了父组件范围的子组件，
+     * 鼠标也到不了。示范演的不是玩家这会儿的身体，读数留着还会压在示范的画面和按钮上。主按钮由窗口自己另摆。
+     *
+     * @param height 场景那一块的高度
+     */
+    void aside(int height) {
+        for (UIComponent readout : List.of(reserve, notice, emblem, air, qi)) {
+            readout.positioning(Positioning.absolute(0, height));
+        }
     }
 
     private void arrangeNotice(int width, boolean compact) {

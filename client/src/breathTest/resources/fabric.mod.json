@@ -7,7 +7,8 @@
     "client": [
       "dev.kizuna.meridian.ui.client.BreathDemoClientTest",
       "dev.kizuna.meridian.ui.client.BreathElementClientTest",
-      "dev.kizuna.meridian.ui.client.BreathRejectClientTest"
+      "dev.kizuna.meridian.ui.client.BreathRejectClientTest",
+      "dev.kizuna.meridian.ui.client.BreathStartClientTest"
     ]
   }
 }
