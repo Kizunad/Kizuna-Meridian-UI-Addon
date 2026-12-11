@@ -28,6 +28,8 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.locale.Language;
 import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -104,6 +106,16 @@ final class BackpackJourney {
     /** 截图时指针停在屏幕上沿正中，背包和窗口都不在那里。 */
     private static final int PARK_Y = 1;
 
+    private static final List<String> LANGUAGES = List.of("zh_cn", "en_us");
+    /** 旧版顶栏三个菜单按钮：翻译键末段和最小宽度，GUI 像素；按钮间隔和文字左右留白也是。 */
+    private static final List<ClassicMenu> CLASSIC_MENUS = List.of(new ClassicMenu("features", 44),
+            new ClassicMenu("hud", 62), new ClassicMenu("appearance", 44));
+    private static final String MENU_KEYS = "kizuna_inventory_ui.workspace.";
+    private static final int CLASSIC_MENU_GAP = 4;
+    private static final int CLASSIC_MENU_INSET = 6;
+
+    private record ClassicMenu(String name, int width) {}
+
     private record Size(int width, int height) {}
 
     private interface Step {
@@ -175,7 +187,62 @@ final class BackpackJourney {
         }
         steps.add(next -> resize(next, SMALLEST));
         planSmallest();
+        steps.add(next -> resize(next, SIZES.getLast()));
+        for (String language : LANGUAGES) {
+            planClassicMenus(language);
+        }
         return true;
+    }
+
+    private void planClassicMenus(String language) {
+        // 旧版顶栏三个菜单和窗口标题各拍一张：中文和以前逐像素一致，英文不剩中文标题。
+        steps.add(c -> useLanguage(c, language));
+        steps.add(c -> useVersion(c, UiVersion.CLASSIC));
+        steps.add(c -> pressKey(c, GLFW.GLFW_KEY_E));
+        steps.add(c -> expectScreen(c, InventoryScreen.class));
+        for (int menu = 0; menu < CLASSIC_MENUS.size(); menu++) {
+            int index = menu;
+            steps.add(c -> click(c, classicMenuX(c, index), CLASSIC_FEATURES_Y));
+            shot(UiVersion.CLASSIC, "menu-" + CLASSIC_MENUS.get(menu).name() + "-" + language);
+            steps.add(c -> click(c, classicMenuX(c, index), CLASSIC_FEATURES_Y));
+        }
+        for (String feature : List.of(SURFACE, BREATH, PREFIX + "practice", "meridian_human_ui:reserves")) {
+            steps.add(c -> {
+                runtime.open(feature, null);
+                return true;
+            });
+            shot(UiVersion.CLASSIC, "title-" + feature.substring(feature.indexOf(':') + 1) + "-" + language);
+            steps.add(this::escapeAllWindows);
+        }
+        steps.add(c -> pressKey(c, GLFW.GLFW_KEY_ESCAPE));
+        steps.add(c -> expectScreen(c, null));
+    }
+
+    private boolean useLanguage(Minecraft c, String language) {
+        // 重载资源时有遮罩，tick 会等它收掉再走下一步。
+        if (!c.options.languageCode.equals(language)) {
+            c.options.languageCode = language;
+            c.getLanguageManager().setSelected(language);
+            c.reloadResourcePacks();
+        }
+        return true;
+    }
+
+    private static double classicMenuX(Minecraft c, int index) {
+        // 按钮宽度至少是中文版式的宽度，译文更长时跟着加宽；返回第 index 个按钮的中点。
+        double x = CLASSIC_MENU_GAP;
+        for (var menu : CLASSIC_MENUS.subList(0, index)) {
+            x += classicMenuWidth(c, menu) + CLASSIC_MENU_GAP;
+        }
+        return x + classicMenuWidth(c, CLASSIC_MENUS.get(index)) / 2.0;
+    }
+
+    private static int classicMenuWidth(Minecraft c, ClassicMenu menu) {
+        String key = MENU_KEYS + menu.name();
+        if (!Language.getInstance().has(key)) {
+            return menu.width();
+        }
+        return Math.max(menu.width(), c.font.width(I18n.get(key)) + CLASSIC_MENU_INSET * 2);
     }
 
     private void planSmallest() {
