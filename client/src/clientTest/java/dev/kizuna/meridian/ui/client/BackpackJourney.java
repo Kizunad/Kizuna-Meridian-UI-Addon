@@ -40,7 +40,7 @@ import org.lwjgl.glfw.GLFWKeyCallback;
 import org.lwjgl.glfw.GLFWMouseButtonCallback;
 
 /**
- * 窗口挂进 E 背包的验收：两版界面、854×480 和 1280×720 两种窗口尺寸各走一遍。
+ * 窗口挂进 E 背包的验收：两版界面、854×480 和 1280×720 两种窗口尺寸各走一遍；最后用最小的界面尺寸看新版入口列一格不少。
  * 按 E、开几个窗口叠在背包上、拿着物品从窗口上经过再放回格子、Esc 的先后、切换版本（新版窗口位置切回来还在）、
  * 新版按 I 打开背包并摆出开着的窗口、创造模式按 E 并点页签。鼠标和键盘都从 GLFW 回调进，和真人输入走同一条路。
  */
@@ -64,6 +64,8 @@ final class BackpackJourney {
     private static final List<String> SURVIVAL = List.of("gamemode survival @s");
     private static final List<String> CREATIVE = List.of("gamemode creative @s");
     private static final List<Size> SIZES = List.of(new Size(854, 480), new Size(1280, 720));
+    /** 原版给界面留的最小尺寸是 320×240 个 GUI 像素，缩放 2 时就是这么大的窗口。 */
+    private static final Size SMALLEST = new Size(640, 480);
     private static final List<UiVersion> VERSIONS = List.of(UiVersion.MODERN, UiVersion.CLASSIC);
     private static final int GUI_SCALE = 2;
     private static final int TIMEOUT = 24_000;
@@ -170,6 +172,39 @@ final class BackpackJourney {
             for (var version : VERSIONS) {
                 plan(version);
             }
+        }
+        steps.add(next -> resize(next, SMALLEST));
+        planSmallest();
+        return true;
+    }
+
+    private void planSmallest() {
+        // 窗口再小，入口列也要一格不少；开一个窗口，它从入口列右边开始，不压住格子。
+        steps.add(c -> useVersion(c, UiVersion.MODERN));
+        steps.add(c -> pressKey(c, GLFW.GLFW_KEY_E));
+        steps.add(c -> expectScreen(c, InventoryScreen.class));
+        shot(UiVersion.MODERN, "1-e");
+        steps.add(this::expectWholeRail);
+        steps.add(c -> openOne(c, UiVersion.MODERN));
+        shot(UiVersion.MODERN, "2-window");
+        steps.add(this::expectRailUncovered);
+        steps.add(this::escapeAllWindows);
+        steps.add(c -> pressKey(c, GLFW.GLFW_KEY_ESCAPE));
+        steps.add(c -> expectScreen(c, null));
+    }
+
+    private boolean expectWholeRail(Minecraft c) {
+        for (String key : RAIL) {
+            checkState(BackpackWindows.entryBounds(c.gui.screen(), key).isPresent(), "入口列没画出 %s", key);
+        }
+        return true;
+    }
+
+    private boolean expectRailUncovered(Minecraft c) {
+        var window = topWindow(c);
+        for (String key : RAIL) {
+            var cell = BackpackWindows.entryBounds(c.gui.screen(), key).orElseThrow();
+            checkState(cell.x() + cell.width() <= window.left(), "窗口压住了入口格 %s", key);
         }
         return true;
     }
@@ -331,9 +366,7 @@ final class BackpackJourney {
     private boolean openWindows(Minecraft c, UiVersion version) {
         // 新版点入口列的格子开三个窗口；旧版没有入口列，从正式入口开两个（旧版窗口大，两个就叠满）。
         if (version == UiVersion.MODERN) {
-            for (String key : RAIL) {
-                checkState(BackpackWindows.entryBounds(c.gui.screen(), key).isPresent(), "入口列没画出 %s", key);
-            }
+            expectWholeRail(c);
             for (String feature : List.of(SURFACE, BREATH, MUSCLES)) {
                 click(c, cellX(c, feature), cellY(c, feature));
             }
