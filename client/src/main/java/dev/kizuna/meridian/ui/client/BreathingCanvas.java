@@ -337,9 +337,9 @@ public final class BreathingCanvas extends BaseUIComponent {
             return WindowText.get("breath.rotate", "中键旋转 · 滚轮缩放");
         }
         if (view.getAutomatic()) {
-            return WindowText.get("breath.automatic_hint", "自动吸呼中 · 中键旋转 · 滚轮缩放");
+            return WindowText.get("breath.automatic_hint", "自动吐纳中 · 中键旋转 · 滚轮缩放");
         }
-        return WindowText.get("breath.manual_hint", "左吸 · 右呼 · 中键旋转 · 滚轮缩放");
+        return WindowText.get("breath.manual_hint", "左键吸气 · 右键呼气 · 中键旋转 · 滚轮缩放");
     }
 
     private BodySceneRenderer.Scene breathingScene(Shown shown, long now) {

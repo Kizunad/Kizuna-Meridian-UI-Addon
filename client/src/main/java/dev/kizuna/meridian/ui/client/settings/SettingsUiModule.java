@@ -43,7 +43,7 @@ public final class SettingsUiModule implements ClientModule {
         var window = new UiWindowDefinition(WINDOW, FEATURE, MIN_WIDTH, MIN_HEIGHT, WIDTH, HEIGHT,
                 Set.of(UiWindowDefinition.Capability.WINDOW));
         return FrameworkCatalog.Module.of(FEATURE, Set.of("kiui:core"), new FrameworkCatalog.Window(window),
-                new FrameworkCatalog.Feature(FEATURE, "设置", "Meridian", "meridian_ui:body_icon", WINDOW));
+                new FrameworkCatalog.Feature(FEATURE, "设置", "经脉", "meridian_ui:body_icon", WINDOW));
     }
 
     @Override

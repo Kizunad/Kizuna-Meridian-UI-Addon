@@ -73,8 +73,8 @@ final class MeridianOperations {
             for (MeridianOperationView operation : update.getOperationsList()) {
                 if (operation.getMeridianId().equals(meridian)) {
                     if (update.getBodyRevision() != body.getRevision()) {
-                        operation = operation.toBuilder().setEnabled(false).setStatus("等待附属刷新")
-                                .setHint("身体状态已更新，等待此操作提供最新条件").build();
+                        operation = operation.toBuilder().setEnabled(false).setStatus("正在同步状态")
+                                .setHint("身体状态已更新，正在刷新可用条件").build();
                     }
                     result.add(operation);
                 }

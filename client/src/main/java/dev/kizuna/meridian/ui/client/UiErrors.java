@@ -16,18 +16,18 @@ public final class UiErrors {
             case REVISION_CONFLICT ->
                     WindowText.get("failure.operation.revision_conflict", "身体状态已变化，等待此操作刷新后再试");
             case ACCESS_DENIED ->
-                    WindowText.get("failure.operation.access_denied", "宿主未允许本次操作");
+                    WindowText.get("failure.operation.access_denied", "当前无法执行该操作");
             case BODY_DEAD ->
                     WindowText.get("failure.operation.body_dead", "身体已经死亡，无法操作");
             default -> WindowText.get("failure.action_code", "操作未完成（%s）", code.name());
         };
     }
     public static final String TUTORIAL_SAVE = "无法保存吐纳指引已读偏好";
-    public static final String GATHERING_UNAVAILABLE = "聚气连接不可用，请重新连接或刷新。";
-    public static final String BREATHING_UNAVAILABLE = "服务器尚未提供吐纳能力，请检查生物附属的宿主接入。";
-    public static final String OPENING_UNAVAILABLE = "宿主尚未提供此经脉的开拓规则或操作连接。";
-    public static final String OPENING_TIMEOUT = "操作回执尚未到达，请查看最新状态后再试。";
-    public static final String SELECT_MERIDIAN = "尚未选择经脉。";
+    public static final String GATHERING_UNAVAILABLE = "吐纳状态异常，请重新连接或刷新。";
+    public static final String BREATHING_UNAVAILABLE = "当前角色暂不支持吐纳功能，请重新连接或重试。";
+    public static final String OPENING_UNAVAILABLE = "该经脉暂不支持开脉操作。";
+    public static final String OPENING_TIMEOUT = "操作暂未响应，请查看最新状态后再试。";
+    public static final String SELECT_MERIDIAN = "还未选择经脉。";
 
     public static String openingFailure(dev.kizuna.meridian.protocol.pb.MeridianMessages.FailureCode code) {
         // 公开失败码对应可采取的调整，不从异常字符串推断成功或失败。
@@ -37,7 +37,7 @@ public final class UiErrors {
             case OPENING_BUSY ->
                     WindowText.get("failure.opening.opening_busy", "已有经脉正在操作，请先暂停当前任务。");
             case MERIDIAN_ALREADY_OPENED ->
-                    WindowText.get("failure.opening.meridian_already_opened", "此经脉已经拓宽。");
+                    WindowText.get("failure.opening.meridian_already_opened", "这条经脉已经开通。");
             case OPENING_REQUIREMENTS_UNMET ->
                     WindowText.get("failure.opening.opening_requirements_unmet", "开拓条件未满足，请检查储量、器官耐力和精力。");
             case OPENING_NOT_ACTIVE ->
@@ -50,7 +50,7 @@ public final class UiErrors {
             case BODY_DEAD ->
                     WindowText.get("failure.opening.body_dead", "身体已经死亡，无法操作经脉。");
             case MODULE_UNAVAILABLE, ROUTE_UNAVAILABLE ->
-                    WindowText.get("failure.opening.module_unavailable", "经脉、器官或通路失能，请查看身体状态。");
+                    WindowText.get("failure.opening.module_unavailable", "经脉、器官或通路已失去功能，请查看身体状态。");
             default -> WindowText.get("failure.opening_code", "操作未完成：%s", code.name());
         };
     }
@@ -67,9 +67,9 @@ public final class UiErrors {
             case ENVIRONMENT_UNAVAILABLE, ENVIRONMENT_INTERVAL_INVALID ->
                     WindowText.get("failure.gathering.environment_unavailable", "当前环境无法供给本轮灵气，请刷新后重试。");
             case MODULE_UNAVAILABLE, ROUTE_UNAVAILABLE ->
-                    WindowText.get("failure.gathering.module_unavailable", "器官或通路失能，请查看对应部位状态。");
+                    WindowText.get("failure.gathering.module_unavailable", "器官或通路已失去功能，请查看对应部位状态。");
             case MERIDIAN_UNOPENED ->
-                    WindowText.get("failure.gathering.meridian_unopened", "源经脉尚未开拓，不能主动抽调真元。");
+                    WindowText.get("failure.gathering.meridian_unopened", "起始经脉未通，无法主动抽调真元。");
             case REVISION_CONFLICT ->
                     WindowText.get("failure.gathering.revision_conflict", "身体状态已变化，请刷新并重新选择。");
             case ORGAN_BUSY, GATHERING_BUSY ->
@@ -77,21 +77,21 @@ public final class UiErrors {
             case THROUGHPUT_EXCEEDED ->
                     WindowText.get("failure.gathering.throughput_exceeded", "通路吞吐已被占用，请稍后重试。");
             case PENDING_TIME_EVENT, TIME_REQUIRES_SETTLEMENT ->
-                    WindowText.get("failure.gathering.pending_time_event", "已有身体事件待结算，请稍后刷新。");
+                    WindowText.get("failure.gathering.pending_time_event", "还有身体状态变化未处理完，请稍后重试。");
             case ACCESS_DENIED ->
                     WindowText.get("failure.gathering.access_denied", "当前没有操作这具身体的权限。");
             case BODY_DEAD ->
-                    WindowText.get("failure.gathering.body_dead", "身体已经死亡，无法继续聚气。");
+                    WindowText.get("failure.gathering.body_dead", "角色已死亡，无法继续吐纳。");
             case RECIPE_INCOMPATIBLE, RECIPE_NOT_FOUND ->
                     WindowText.get("failure.gathering.recipe_incompatible", "配方已不可用，请刷新选项。");
-            default -> WindowText.get("failure.gathering_code", "聚气未完成：%s", code.name());
+            default -> WindowText.get("failure.gathering_code", "吐纳未完成：%s", code.name());
         };
     }
     public static final String INVALID_PRESENTATION = "身体模型资源无效：";
     public static final String INVALID_BREATHING_PRESENTATION = "吐纳展示的表层或气流入口缺失";
     public static final String INVALID_ANIMATION_BONE = "动画挂点不存在：";
-    public static final String MISSING_BODY = "等待宿主提供身体快照与模型资源";
-    public static final String MISSING_TARGET = "此对象已不在当前身体中";
+    public static final String MISSING_BODY = "正在加载身体数据，请稍候";
+    public static final String MISSING_TARGET = "该部位已不存在";
     public static final String RESOURCE_SIZE = "资源超过 2 MiB 或为空";
     public static final String DECODE_FAILED = "Protobuf 解码失败";
     public static final String MISSING_HEADER = "版本、模板或包围盒缺失";

@@ -45,19 +45,19 @@ final class IntakeRejection {
 
     private static String barrenReason() {
         // 空地判定和服务端的环境失败码共用一句提示。
-        return WindowText.get("breath.barren", "此地没有灵气");
+        return WindowText.get("breath.barren", "当地没有灵气");
     }
 
     private static String phrase(FailureCode code) {
         // 和悬浮提示用同一组失败码，这里只说卡在哪。
         return switch (code) {
             case CAPACITY_EXCEEDED -> WindowText.get("breath.rejection_full", "经脉已满");
-            case INSUFFICIENT_QI -> WindowText.get("breath.rejection_insufficient", "此地灵气不够");
-            case ENVIRONMENT_BUDGET_EXCEEDED -> WindowText.get("breath.rejection_busy", "此地灵气被占用");
+            case INSUFFICIENT_QI -> WindowText.get("breath.rejection_insufficient", "当地灵气不足");
+            case ENVIRONMENT_BUDGET_EXCEEDED -> WindowText.get("breath.rejection_busy", "当地灵气已被占用");
             case ENVIRONMENT_UNAVAILABLE -> barrenReason();
-            case ENVIRONMENT_INTERVAL_INVALID -> WindowText.get("breath.rejection_interval", "此地灵气一时接不上");
-            case MODULE_UNAVAILABLE, ROUTE_UNAVAILABLE -> WindowText.get("breath.rejection_disabled", "肺或经络失能");
-            case THROUGHPUT_EXCEEDED -> WindowText.get("breath.rejection_capacity", "经络来不及送");
+            case ENVIRONMENT_INTERVAL_INVALID -> WindowText.get("breath.rejection_interval", "周围灵气暂未稳定");
+            case MODULE_UNAVAILABLE, ROUTE_UNAVAILABLE -> WindowText.get("breath.rejection_disabled", "肺部或经脉失去功能");
+            case THROUGHPUT_EXCEEDED -> WindowText.get("breath.rejection_capacity", "经脉输送不过来");
             case BODY_DEAD -> WindowText.get("breath.rejection_dead", "身体已经死亡");
             default -> WindowText.get("breath.rejection_details", "原因见按钮提示");
         };

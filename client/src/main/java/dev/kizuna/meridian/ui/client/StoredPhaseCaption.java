@@ -19,8 +19,8 @@ final class StoredPhaseCaption {
             QiPhase.GAS, "气态",
             QiPhase.LIQUID, "液态",
             QiPhase.SOLID, "固态",
-            QiPhase.ORDERED, "有序态",
-            QiPhase.COHERENT, "相干态"));
+            QiPhase.ORDERED, "结晶态",
+            QiPhase.COHERENT, "精纯态"));
 
     private StoredPhaseCaption() {
         // 只从吐纳视图派生一行文字，不保存状态。

@@ -43,15 +43,15 @@ public final class AuraEmblemClientTest implements ClientModInitializer {
     private static final double FREE = 0.01;
     /** 各场景：截图名、浓度（元/格）、金木水火土无属性的份数、悬浮该写的那句。 */
     private static final List<Scene> SCENES = List.of(
-            new Scene("wood", 0.8, new double[] {10, 45, 15, 10, 20, 0}, "寻常·偏木，约 0.80 元/格"),
-            new Scene("fire", 0.8, new double[] {10, 5, 5, 60, 20, 0}, "寻常·偏火，约 0.80 元/格"),
-            new Scene("water", 0.8, new double[] {10, 15, 55, 5, 15, 0}, "寻常·偏水，约 0.80 元/格"),
-            new Scene("metal", 0.8, new double[] {60, 5, 10, 5, 20, 0}, "寻常·偏金，约 0.80 元/格"),
-            new Scene("earth", 0.8, new double[] {10, 3, 5, 22, 60, 0}, "寻常·偏土，约 0.80 元/格"),
-            new Scene("none", 0.8, new double[] {0, 0, 0, 0, 0, 100}, "寻常·偏无属性，约 0.80 元/格"),
-            new Scene("split-metal-earth", 0.8, new double[] {45, 5, 10, 5, 36, 0}, "寻常·偏金土，约 0.80 元/格"),
-            new Scene("thin-earth", 0.2, new double[] {10, 3, 5, 22, 60, 0}, "稀薄·偏土，约 0.20 元/格"),
-            new Scene("rich-wood", 1.9, new double[] {5, 65, 20, 5, 5, 0}, "充盈·偏木，约 1.90 元/格"));
+            new Scene("wood", 0.8, new double[] {10, 45, 15, 10, 20, 0}, "适中·以木为主，约 0.80 真元/格"),
+            new Scene("fire", 0.8, new double[] {10, 5, 5, 60, 20, 0}, "适中·以火为主，约 0.80 真元/格"),
+            new Scene("water", 0.8, new double[] {10, 15, 55, 5, 15, 0}, "适中·以水为主，约 0.80 真元/格"),
+            new Scene("metal", 0.8, new double[] {60, 5, 10, 5, 20, 0}, "适中·以金为主，约 0.80 真元/格"),
+            new Scene("earth", 0.8, new double[] {10, 3, 5, 22, 60, 0}, "适中·以土为主，约 0.80 真元/格"),
+            new Scene("none", 0.8, new double[] {0, 0, 0, 0, 0, 100}, "适中·以无属性为主，约 0.80 真元/格"),
+            new Scene("split-metal-earth", 0.8, new double[] {45, 5, 10, 5, 36, 0}, "适中·以金土为主，约 0.80 真元/格"),
+            new Scene("thin-earth", 0.2, new double[] {10, 3, 5, 22, 60, 0}, "稀薄·以土为主，约 0.20 真元/格"),
+            new Scene("rich-wood", 1.9, new double[] {5, 65, 20, 5, 5, 0}, "充盈·以木为主，约 1.90 真元/格"));
     private static final List<String> ATTRIBUTES = List.of("meridian:metal", "meridian:wood", "meridian:water",
             "meridian:fire", "meridian:earth", "meridian:none");
     private static final String VERSION_PROPERTY = "meridian.uiVersion";
@@ -167,7 +167,7 @@ public final class AuraEmblemClientTest implements ClientModInitializer {
     }
 
     private void detail() {
-        // 用真实的鼠标按下事件点徽记：应当打开「此地灵气」小窗，吐纳窗口里不再展开明细。
+        // 用真实的鼠标按下事件点徽记：应当打开「当地灵气」小窗，吐纳窗口里不再展开明细。
         UIComponent emblem = emblem();
         boolean handled = emblem.onMouseDown(new MouseButtonEvent(emblem.x() + 4, emblem.y() + 4,
                 new MouseButtonInfo(0, 0)), false);
@@ -195,7 +195,7 @@ public final class AuraEmblemClientTest implements ClientModInitializer {
             System.out.println("AURA_PAIR " + parent + " " + detail);
             checkState(parent.x() + parent.width() <= detail.x() || detail.x() + detail.width() <= parent.x()
                     || parent.y() + parent.height() <= detail.y() || detail.y() + detail.height() <= parent.y(),
-                    "此地灵气遮住吐纳窗 %s %s", parent, detail);
+                    "当地灵气遮住吐纳窗 %s %s", parent, detail);
         }
         InventoryUiClient.runtime().workspace().windows().close(opened.key());
         next(Stage.COMPACT);

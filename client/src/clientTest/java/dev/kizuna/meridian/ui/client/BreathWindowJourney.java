@@ -228,9 +228,9 @@ public final class BreathWindowJourney {
         MeridianSummaries.breath(probe, MeridianSummaries.BREATH, summary);
         var compact = probe.texts().stream().map(SummaryProbe.Text::text).toList();
         checkState(compact.contains(reserve.value()), "小窗的余力和展开窗不一致 %s", compact);
-        checkState(compact.stream().anyMatch(text -> text.startsWith("气 ")
+        checkState(compact.stream().anyMatch(text -> text.startsWith("空气 ")
                 && number(text).equals(number(panel().airText()))), "小窗的空气和展开窗不一致 %s", compact);
-        checkState(compact.stream().anyMatch(text -> text.startsWith("纳 ")
+        checkState(compact.stream().anyMatch(text -> text.startsWith("纳气 ")
                 && number(text).equals(number(panel().intakeText()))), "小窗的纳入和展开窗不一致 %s", compact);
         System.out.println("R4_BREATH " + width + " " + state + " button=" + panel().actionLabel() + " expanded=["
                 + reserve.label() + " " + reserve.value() + ", " + panel().airText() + ", " + panel().intakeText()
@@ -244,7 +244,7 @@ public final class BreathWindowJourney {
         if (completedCapture == null) {
             checkState(panel().actionLabel().equals("开始吐纳") && !breath().getActive(), "没开始时按钮写的是 %s",
                     panel().actionLabel());
-            checkState(panel().reserve().label().equals("余力") && panel().reserve().marks().isEmpty(),
+            checkState(panel().reserve().label().equals("吐纳余力") && panel().reserve().marks().isEmpty(),
                     "手动吐纳的余力一行不对 %s", panel().reserve());
             verifyLayout(c, 0);
             verifyReadings(c, "idle");

@@ -88,8 +88,8 @@ record CodexPage(FlowLayout page, CodexProgress progress, CodexCatalog catalog, 
                 }
                 yield get("codex.learned_details", "已学 · %s 式 · %s", volume.techniques().size(), toggle);
             }
-            case MISSING -> get("codex.missing_details", "未得 · %s", realmSpread(volume));
-            case OUT_OF_REACH -> get("codex.realm_details", "%s方可施展 · %s 式",
+            case MISSING -> get("codex.missing_details", "未获得 · %s", realmSpread(volume));
+            case OUT_OF_REACH -> get("codex.realm_details", "%s才能施展 · %s 招式",
                     CodexSources.realmName(volume.minimumRealm()), volume.techniques().size());
         };
     }
@@ -122,7 +122,7 @@ record CodexPage(FlowLayout page, CodexProgress progress, CodexCatalog catalog, 
             String name = techniqueName(named);
             int realm = CodexCatalog.Volume.realmOf(named);
             if (realm > progress.realm()) {
-                name += get("codex.realm_suffix", "（%s方可施展）", CodexSources.realmName(realm));
+                name += get("codex.realm_suffix", "（%s才能施展）", CodexSources.realmName(realm));
             }
             block.child(label(name, paper(ThemeTokens.TEXT), GAP));
             String description = entry != null ? entry.getDescription() : named.description();
@@ -203,7 +203,7 @@ record CodexPage(FlowLayout page, CodexProgress progress, CodexCatalog catalog, 
                 .map(id -> "《" + volume.prerequisiteNames().get(id) + "》").toList();
         if (!missing.isEmpty()) {
             String names = String.join(get("codex.separator", "、"), missing);
-            String hint = get("codex.prerequisites", "须先学会%s", names);
+            String hint = get("codex.prerequisites", "需要先学会%s", names);
             block.child(label(hint, paper(ThemeTokens.MUTED_TEXT), GAP));
         }
     }
@@ -212,8 +212,8 @@ record CodexPage(FlowLayout page, CodexProgress progress, CodexCatalog catalog, 
         // 目录格子的悬停说明：卷全名和状态。
         return switch (progress.state(volume)) {
             case LEARNED -> get("codex.learned_hint", "%s\n已学", volume.fullName());
-            case MISSING -> get("codex.missing_hint", "%s\n未得", volume.fullName());
-            case OUT_OF_REACH -> get("codex.realm_hint", "%s\n%s方可施展", volume.fullName(),
+            case MISSING -> get("codex.missing_hint", "%s\n未获得", volume.fullName());
+            case OUT_OF_REACH -> get("codex.realm_hint", "%s\n%s才能施展", volume.fullName(),
                     CodexSources.realmName(volume.minimumRealm()));
         };
     }

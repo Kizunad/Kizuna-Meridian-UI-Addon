@@ -41,7 +41,7 @@ final class CombatBookStyle {
         // 资源包翻译优先，缺少翻译时使用目录提供的独立名称。
         String fallback = entry.getName();
         if (fallback.isBlank()) {
-            fallback = "未命名招式";
+            fallback = "未命名功法";
         }
         String key = "technique." + entry.getId().replace(':', '.');
         return Component.translatableWithFallback(key, fallback);

@@ -88,7 +88,7 @@ public final class CombatCameraScreen extends BaseOwoScreen<FlowLayout> {
         if (!saveFailure.isEmpty()) {
             feedback.text(Component.literal(saveFailure));
         } else if (preview.clipped()) {
-            feedback.text(Component.literal(get("settings.camera_clipped", "碰撞：相机临时拉近，保存期望距离")));
+            feedback.text(Component.literal(get("settings.camera_clipped", "视角被方块遮挡，已临时拉近，保存时仍保留设定距离")));
         } else {
             feedback.text(Component.empty());
         }
@@ -152,7 +152,7 @@ public final class CombatCameraScreen extends BaseOwoScreen<FlowLayout> {
     public void tick() {
         // 先处理会话失效；重力、受击和服务端继续正常推进。
         if (!preview.active() && !finished) {
-            finish(get("settings.preview_ended", "预览已失效，未保存相机草稿"));
+            finish(get("settings.preview_ended", "预览已结束，相机设置未保存"));
         } else if (!minecraft.isWindowActive()) {
             clearHeld();
         }

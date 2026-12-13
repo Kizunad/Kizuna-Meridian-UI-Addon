@@ -105,7 +105,7 @@ final class CodexSources {
         // 生物名跟着游戏语言走，客户端没有这种实体时保留中性说法。
         var id = Identifier.tryParse(entityType);
         if (id == null || !BuiltInRegistries.ENTITY_TYPE.containsKey(id)) {
-            return get("codex.person", "生人");
+            return get("codex.person", "行人");
         }
         return BuiltInRegistries.ENTITY_TYPE.getValue(id).getDescription().getString();
     }

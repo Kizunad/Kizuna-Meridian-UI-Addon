@@ -244,7 +244,7 @@ final class BreathingMeters {
                 label = String.format(Locale.ROOT, "呼吸耐力 %.0f%%（不耗精力）", remainingRatio * PERCENT);
             } else {
                 remainingRatio = Math.min(breath.getStaminaRatio(), breath.getAttentionRatio());
-                label = "余力";
+                label = "吐纳余力";
             }
             var font = Minecraft.getInstance().font;
             context.text(font, font.plainSubstrByWidth(label, width), x, y,

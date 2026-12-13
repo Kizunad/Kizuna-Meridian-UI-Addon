@@ -28,7 +28,7 @@ final class TechniqueFeelSettingsPage implements SettingsPageSession {
     enum Option {
         SHAKE("feel-shake", "settings.feel_shake", "命中震动"),
         VIEW_PUNCH("feel-view-punch", "settings.feel_view_punch", "视角冲击"),
-        SLOW_MOTION("feel-slow-motion", "settings.feel_slow_motion", "破架慢动作"),
+        SLOW_MOTION("feel-slow-motion", "settings.feel_slow_motion", "破防慢动作"),
         FLASH("feel-flash", "settings.feel_flash", "命中闪光"),
         AIM_ASSIST("feel-aim-assist", "settings.feel_aim_assist", "辅助瞄准");
 

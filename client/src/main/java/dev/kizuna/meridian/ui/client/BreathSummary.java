@@ -33,7 +33,7 @@ record BreathSummary(double reserve, double air, double stored) {
 
     String airShortLabel() {
         // 小窗固定用短字头，完整用语仍由展开页和悬浮说明呈现。
-        return "气 " + CompactNumbers.percent(air);
+        return "空气 " + CompactNumbers.percent(air);
     }
 
     String reservePercent() {

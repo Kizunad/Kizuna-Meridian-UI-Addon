@@ -74,7 +74,7 @@ final class CombatBookTile extends BaseUIComponent {
             hint = name(entry).getString();
             caption = font.plainSubstrByWidth(hint, Math.max(1, width - GAP));
         } else if (!id.isEmpty()) {
-            caption = "失效";
+            caption = "未学会";
             hint = get("combat.missing", "未学或内容已移除：%s", id);
         }
         if (number > 0) {

@@ -29,9 +29,9 @@ final class OpeningCards {
         var state = body.getMeridianStatesList().stream()
                 .filter(item -> item.getId().equals(target)).findFirst().orElseThrow();
         var opening = state.getOpening();
-        String status = WindowText.get("action.unopened", "尚未拓宽");
+        String status = WindowText.get("action.unopened", "未通");
         if (opening.getStage() == MeridianOpeningStage.OPENED) {
-            status = WindowText.get("action.opened", "已拓宽");
+            status = WindowText.get("action.opened", "已通");
         }
         return MeridianOperationView.newBuilder()
                 .setTitle(definition.getDisplayName())
@@ -49,7 +49,7 @@ final class OpeningCards {
         double fullness = QiDisplay.ratio(QiDisplay.volume(state.getLumenQi()), volume);
         var status = fullness >= 1 ? METER_READY : METER_WAITING;
         String label = WindowText.get("action.storage", "内腔储量");
-        String hint = WindowText.get("action.storage_hint", "实线为已到账，淡色段为正在送来的真元");
+        String hint = WindowText.get("action.storage_hint", "实线为已到达的真元，淡色段为正在输送的真元");
         return meter("storage", label, fullness, status, hint).toBuilder()
                 .setIncomingFraction(QiDisplay.ratio(QiDisplay.incoming(body, definition.getId()), volume))
                 .build();
@@ -73,8 +73,8 @@ final class OpeningCards {
         if (opened) {
             progress = 1;
         }
-        String label = WindowText.get("action.progress", "拓宽进度");
-        String hint = WindowText.get("action.progress_hint", "随服务端确认的适应进度逐步亮起");
+        String label = WindowText.get("action.progress", "开脉进度");
+        String hint = WindowText.get("action.progress_hint", "随着开脉进度逐步亮起");
         return meter("opening", label, progress, opened ? METER_READY : METER_WAITING, hint);
     }
 

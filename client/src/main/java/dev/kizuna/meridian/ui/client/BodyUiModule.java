@@ -81,10 +81,10 @@ public final class BodyUiModule implements ClientModule {
                         280, 180, 560, 450, Set.of(UiWindowDefinition.Capability.WINDOW))),
                 new FrameworkCatalog.Feature("meridian_ui:cultivation", "吐纳", "修炼",
                         "meridian_ui:cultivation_icon", "meridian_ui:cultivation_window"),
-                // 「此地灵气」小窗只从吐纳窗口的徽记打开，不进菜单。
+                // 「当地灵气」小窗只从吐纳窗口的徽记打开，不进菜单。
                 new FrameworkCatalog.Window(new UiWindowDefinition("meridian_ui:aura_window", "meridian_ui:body",
                         170, 150, 210, 180, Set.of(UiWindowDefinition.Capability.WINDOW))),
-                new FrameworkCatalog.Feature(EnvironmentEmblem.DETAIL_FEATURE, "此地灵气", "修炼",
+                new FrameworkCatalog.Feature(EnvironmentEmblem.DETAIL_FEATURE, "当地灵气", "修炼",
                         "meridian_ui:cultivation_icon", "meridian_ui:aura_window", false),
                 new FrameworkCatalog.Window(new UiWindowDefinition("meridian_ui:meridian_window", "meridian_ui:body",
                         280, 180, 560, 450, Set.of(UiWindowDefinition.Capability.WINDOW))),
@@ -203,7 +203,7 @@ public final class BodyUiModule implements ClientModule {
             }
         });
         if (bodyLocked) {
-            return new LockedNotice("内观", LockReasons.inspection());
+            return new LockedNotice("身体检视", LockReasons.inspection());
         }
         if (scene == null || body == null) {
             return UIComponents.label(net.minecraft.network.chat.Component.literal(UiErrors.MISSING_BODY));

@@ -32,9 +32,9 @@ public class MeridianSummariesTest {
     public void breathPutsLabelsLeftAndReadingsRight() {
         var probe = SummaryProbe.reference();
         MeridianSummaries.breath(probe, MeridianSummaries.BREATH, new BreathSummary(0.94, 1, 0.05));
-        assertEquals(List.of("息 余力 | 94%", "气 100% | 纳 0.05"), probe.lines());
+        assertEquals(List.of("吐纳 余力 | 94%", "空气 100% | 纳气 0.05"), probe.lines());
         assertRightAligned(probe, MeridianSummaries.BREATH, "94%");
-        assertRightAligned(probe, MeridianSummaries.BREATH, "纳 0.05");
+        assertRightAligned(probe, MeridianSummaries.BREATH, "纳气 0.05");
         assertEquals(List.of(), probe.problems(MeridianSummaries.BREATH));
         var fill = probe.blocks().getLast();
         assertEquals(probe.color(ThemeTokens.PROGRESS_FILL), fill.color());
@@ -82,7 +82,7 @@ public class MeridianSummariesTest {
     public void channelsShowOneTickPerMeridianAtFullTextSize() {
         var probe = SummaryProbe.reference();
         MeridianSummaries.channels(probe, MeridianSummaries.CHANNELS, page(3.14, 8));
-        assertEquals(List.of("脉 开 22/36 | 真元 3.1/8.0"), probe.lines());
+        assertEquals(List.of("经脉 已通 22/36 | 真元 3.1/8.0"), probe.lines());
         assertRightAligned(probe, MeridianSummaries.CHANNELS, "真元 3.1/8.0");
         assertEquals(List.of(), probe.problems(MeridianSummaries.CHANNELS));
         var backing = probe.blocks().getFirst();

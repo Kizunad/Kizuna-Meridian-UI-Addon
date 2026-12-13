@@ -20,7 +20,7 @@ import net.minecraft.util.Util;
 
 /**
  * 吐纳窗口的灵气徽记：圆形像素画表示当地灵气偏哪一行，光晕和浮动光点表示浓淡。
- * 悬浮看一句带档位的简略读数，点一下打开「此地灵气」小窗看详细数值。数据只读吐纳视图带来的当地环境。
+ * 悬浮看一句带档位的简略读数，点一下打开「当地灵气」小窗看详细数值。数据只读吐纳视图带来的当地环境。
  */
 final class EnvironmentEmblem extends BaseUIComponent {
     static final int ART = 48;
@@ -79,21 +79,21 @@ final class EnvironmentEmblem extends BaseUIComponent {
         return brief(environment, WindowText.current());
     }
 
-    /** 悬浮的一句话，例如「寻常·偏木，约 0.80 元/格」。 */
+    /** 悬浮的一句话，例如「寻常·以木为主，约 0.80 元/格」。 */
     static String brief(GatheringEnvironment environment, WindowText words) {
         // 倾向只取主要五行，具体比例放在明细里。
         if (!environment.getAvailable()) {
-            return words.format("aura.unavailable", "此地没有灵气可纳");
+            return words.format("aura.unavailable", "当地没有可吸纳的灵气");
         }
         List<String> leading = leading(environment);
         String bias = "";
         if (!leading.isEmpty()) {
             var names = leading.stream().map(id -> element(words, id)).toList();
             String separator = words.format("aura.join", "");
-            bias = words.format("aura.bias", "·偏%s", String.join(separator, names));
+            bias = words.format("aura.bias", "·以%s为主", String.join(separator, names));
         }
         String concentration = String.format(Locale.ROOT, "%.2f", environment.getConcentrationPerBlock());
-        return words.format("aura.brief", "%s%s，约 %s 元/格", level(environment, words), bias, concentration);
+        return words.format("aura.brief", "%s%s，约 %s 真元/格", level(environment, words), bias, concentration);
     }
 
     /** 点开后的明细：五行和无属性各多少、总量、浓度、每秒上限、档位分界。 */
@@ -105,19 +105,19 @@ final class EnvironmentEmblem extends BaseUIComponent {
         var totals = totals(environment);
         double total = totals.values().stream().mapToDouble(Double::doubleValue).sum();
         var lines = new ArrayList<String>();
-        lines.add(words.format("aura.level", "此地灵气：%s", level(environment, words)));
+        lines.add(words.format("aura.level", "当地灵气：%s", level(environment, words)));
         for (String attribute : ORDER) {
             double amount = totals.getOrDefault(attribute, 0.0);
             double share = total > 0 ? amount / total : 0;
             String units = String.format(Locale.ROOT, "%.0f", amount);
             String percent = String.format(Locale.ROOT, "%.0f%%", share * PERCENT);
-            lines.add(words.format("aura.amount", "%s %s 元（%s）", element(words, attribute), units, percent));
+            lines.add(words.format("aura.amount", "%s %s 真元（%s）", element(words, attribute), units, percent));
         }
         String concentration = String.format(Locale.ROOT, "%.2f", environment.getConcentrationPerBlock());
         String supply = String.format(Locale.ROOT, "%.2f", environment.getSupplyPerSecond());
-        lines.add(words.format("aura.total", "总量 %s 元", String.format(Locale.ROOT, "%.0f", total)));
-        lines.add(words.format("aura.concentration", "浓度 %s 元/格", concentration));
-        lines.add(words.format("aura.supply", "每秒最多纳 %s 元，在场的人共用", supply));
+        lines.add(words.format("aura.total", "总量 %s 真元", String.format(Locale.ROOT, "%.0f", total)));
+        lines.add(words.format("aura.concentration", "浓度 %s 真元/格", concentration));
+        lines.add(words.format("aura.supply", "每秒最多纳 %s 真元，在场的人共用", supply));
         lines.add(words.format("aura.thresholds", "分档：不到 %s 稀薄，%s 以上充盈", THIN_BELOW, RICH_FROM));
         return List.copyOf(lines);
     }
@@ -154,7 +154,7 @@ final class EnvironmentEmblem extends BaseUIComponent {
         if (environment.getConcentrationPerBlock() >= RICH_FROM) {
             return words.format("aura.rich", "充盈");
         }
-        return words.format("aura.normal", "寻常");
+        return words.format("aura.normal", "适中");
     }
 
     private static Map<String, Double> totals(GatheringEnvironment environment) {
@@ -170,7 +170,7 @@ final class EnvironmentEmblem extends BaseUIComponent {
 
     @Override
     public boolean onMouseDown(MouseButtonEvent click, boolean doubled) {
-        // 左键打开「此地灵气」小窗；已经开着时由工作台把它提到前面。
+        // 左键打开「当地灵气」小窗；已经开着时由工作台把它提到前面。
         if (click.button() != 0 || environment == null) {
             return false;
         }

@@ -12,8 +12,8 @@ import net.minecraft.network.chat.HoverEvent;
 /** 按对象身份投影已有快照字段，不在 UI 重算权威能力。 */
 public final class BodyInformation {
     private static final int PERCENT = 100;
-    static final String PART_DISABLED = "已失能：这里的筋肉出不了力，器官收发不了真元，用到它们的功法放不出。";
-    static final String PART_DISABLED_WAY_OUT = "出路：回血和药水都治不了归零的部位。濒死时手里有不死图腾，各处抬回两成半；"
+    static final String PART_DISABLED = "已失去功能：这里的肌肉出不了力，器官收发不了真元，用到它们的功法放不出。";
+    static final String PART_DISABLED_WAY_OUT = "提示：普通回血和药水无法治疗已失去功能的部位。濒死时手里有不死图腾，各处抬回两成半；"
             + "死后重生，各处回到一成。";
 
     private BodyInformation() {
@@ -61,7 +61,7 @@ public final class BodyInformation {
         }
         lines.add("");
         if (!BodyScene.exists(body, node)) {
-            lines.add(text("missing_target", "此对象已不在当前身体中"));
+            lines.add(text("missing_target", "该部位已不存在"));
             return List.copyOf(lines);
         }
         String id = node.getTargetId();
@@ -70,7 +70,7 @@ public final class BodyInformation {
             case TISSUE -> tissue(lines, body, id);
             case ORGAN -> organ(lines, body, id);
             case MERIDIAN -> meridian(lines, body, id);
-            default -> lines.add(text("missing_target", "此对象已不在当前身体中"));
+            default -> lines.add(text("missing_target", "该部位已不存在"));
         }
         return List.copyOf(lines);
     }
@@ -82,7 +82,7 @@ public final class BodyInformation {
         PartState state = body.getPartStatesList().stream()
                 .filter(value -> value.getId().equals(id)).findFirst().orElse(null);
         if (state == null) {
-            lines.add(text("part_pending", "部位状态尚未同步"));
+            lines.add(text("part_pending", "部位状态同步中"));
         } else {
             lines.add(text("hp", "HP：%s / %s", number(state.getHp()), number(definition.getMaxHp())),
                 text("hint.part_hp", "这一处的血量。红心是全身各处血量合起来的比例。\n吃饱后的自然回血、治疗和再生药水，只补到还没归零的部位上。"));
@@ -102,7 +102,7 @@ public final class BodyInformation {
         lines.add(text("strength", "基础力量：%s N", number(capacity.getStrengthNewtons())),
                 text("hint.strength", "满状态下能出的力。伤了、累了都按比例打折。\n手臂肌肉眼下的力量决定近战和拳掌打得多重，腿上的决定腿法。"));
         lines.add(text("burst", "基础爆发：%s W", number(capacity.getBurstWatts())),
-                text("hint.burst", "一次出手能用的最大功率，同样随伤和疲劳打折。\n出手太猛、超过它，这一下就使不上劲。"));
+                text("hint.burst", "一次出手能用的最大爆发，同样随伤和疲劳打折。\n发力超过上限时，这一击会失去威力。"));
         lines.add(text("endurance", "基础耐力：%s J", number(capacity.getEnduranceJoules())),
                 text("hint.endurance", "一口气能做的功。用掉几成，疲劳就涨几成；走、跑也从这里出。"));
         // 动作定义随权威实例保存，客户端直接展示占用，不猜测行走或吐纳状态。
@@ -116,18 +116,18 @@ public final class BodyInformation {
         }
         lines.add(text("occupied", "占用：%s", occupant),
                 text("hint.occupied", "正在用这块组织的动作。被占用时疲劳不恢复。"));
-        lines.add(text("recovery", "空闲恢复半衰期：%s 秒", number(definition.getRecoveryHalfLifeSeconds())),
+        lines.add(text("recovery", "空闲疲劳减半时间：%s 秒", number(definition.getRecoveryHalfLifeSeconds())),
                 text("hint.recovery", "空闲时，疲劳每过这么久减半。0 表示不会自己恢复。"));
         TissueState state = body.getTissueStatesList().stream()
                 .filter(value -> value.getId().equals(id)).findFirst().orElse(null);
         if (state == null) {
-            lines.add(text("tissue_pending", "组织状态尚未同步"));
+            lines.add(text("tissue_pending", "组织状态同步中"));
         } else {
             lines.add(text("hp", "HP：%s / %s", number(state.getHp()), number(definition.getMaxHp())),
                 text("hint.tissue_hp", "这块组织自己的伤。它不会自己长好，原版回血也治不到；\n四肢的骨、肉、皮可以敷苦黄膏。归零就出不了力。"));
             lines.add(text("tissue_fatigue", "疲劳：%s / %s", number(state.getFatigue()),
                     number(definition.getFatigueCapacity())),
-                text("hint.tissue_fatigue", "越累出力越小，满了就使不上劲；空闲时自己恢复。"));
+                text("hint.tissue_fatigue", "疲劳度越高出力越小，达到上限后无法发力；空闲时自己恢复。"));
         }
     }
 
@@ -136,23 +136,23 @@ public final class BodyInformation {
         OrganDefinition definition = body.getStructure().getOrgansList().stream()
                 .filter(value -> value.getId().equals(id)).findFirst().orElseThrow();
         lines.add(text("organ", "器官：%s", definition.getDisplayName()));
-        lines.add(text("rate", "吞吐：%s 元/秒", number(definition.getThroughputPerSecond())),
+        lines.add(text("rate", "吞吐：%s 真元/秒", number(definition.getThroughputPerSecond())),
                 text("hint.organ_rate", "这个器官每秒最多收发这么多真元。"));
         OrganState state = body.getOrganStatesList().stream()
                 .filter(value -> value.getId().equals(id)).findFirst().orElse(null);
         if (state == null) {
-            lines.add(text("organ_pending", "器官状态尚未同步"));
+            lines.add(text("organ_pending", "器官状态同步中"));
         } else {
             lines.add(text("hp", "HP：%s / %s", number(state.getHp()), number(definition.getMaxHp())),
                 text("hint.organ_hp", "器官自己的伤。它不会自己长好，原版回血也治不到。\n归零就不能收发真元、不能炼化。"));
             var buffer = state.getBuffer();
             var bufferCapacity = QiDensity.displayedCapacity(definition.getVolumeCapacity(), buffer);
-            lines.add(text("buffer", "缓存：%s / %s 元", number(amount(buffer)), number(bufferCapacity)),
+            lines.add(text("buffer", "暂存：%s / %s 真元", number(amount(buffer)), number(bufferCapacity)),
                 text("hint.buffer", "器官里暂存的真元 / 装得下的量。死时清空。"));
             if (state.hasProcess()) {
                 var process = state.getProcess();
-                lines.add(text("process", "加工：%s", process.getRecipe().getId()));
-                lines.add(text("input", "加工中原料：%s 元", number(amount(process.getInput()))));
+                lines.add(text("process", "正在加工：%s", process.getRecipe().getId()));
+                lines.add(text("input", "加工中原料：%s 真元", number(amount(process.getInput()))));
             } else {
                 lines.add(text("process_idle", "加工：空闲"));
             }
@@ -164,27 +164,27 @@ public final class BodyInformation {
         MeridianDefinition definition = body.getStructure().getMeridiansList().stream()
                 .filter(value -> value.getId().equals(id)).findFirst().orElseThrow();
         lines.add(text("meridian", "经脉：%s", definition.getDisplayName()));
-        lines.add(text("rate", "吞吐：%s 元/秒", number(definition.getThroughputPerSecond())),
+        lines.add(text("rate", "吞吐：%s 真元/秒", number(definition.getThroughputPerSecond())),
                 text("hint.meridian_rate", "这条经脉每秒最多流过这么多真元。"));
-        lines.add(text("resilience", "承受度：%s", number(definition.getResilience())),
+        lines.add(text("resilience", "经脉强度：%s", number(definition.getResilience())),
                 text("hint.resilience", "开脉时比对的经脉强度。"));
         MeridianState state = body.getMeridianStatesList().stream()
                 .filter(value -> value.getId().equals(id)).findFirst().orElse(null);
         if (state == null) {
-            lines.add(text("meridian_pending", "经脉状态尚未同步"));
+            lines.add(text("meridian_pending", "经脉状态同步中"));
         } else {
             var lumen = state.getLumenQi();
             var lumenCapacity = QiDensity.displayedCapacity(definition.getLumenVolume(), lumen);
-            lines.add(text("lumen", "内腔：%s / %s 元", number(amount(lumen)), number(lumenCapacity)),
+            lines.add(text("lumen", "内腔：%s / %s 真元", number(amount(lumen)), number(lumenCapacity)),
                 text("hint.lumen", "能流动的真元 / 装得下的量。放功法、开脉用的都是内腔里的。\n开拓以后内腔变宽很多。"));
             var wall = state.getWallQi();
             var wallCapacity = QiDensity.displayedCapacity(definition.getWallVolume(), wall);
-            lines.add(text("wall", "外壁：%s / %s 元", number(amount(wall)), number(wallCapacity)),
+            lines.add(text("wall", "外壁：%s / %s 真元", number(amount(wall)), number(wallCapacity)),
                 text("hint.wall", "沉在脉壁里的储备，不参与流动；突破境界时当燃料。死时清空。"));
             lines.add(text("fatigue", "疲劳：%s", number(state.getFatigue())),
-                text("hint.meridian_fatigue", "眼下没有规则用到这一项。"));
+                text("hint.meridian_fatigue", "这一项暂不生效。"));
             lines.add(text("condition", "状态：%s", conditionName(state.getCondition())),
-                text("hint.condition", "完好才能运转。破漏、断裂的经脉不能收发真元，眼下没有办法修。\n周天推得太猛会破漏。"));
+                text("hint.condition", "完好才能运转。破漏、断裂的经脉不能收发真元，目前无法修复。\n周天运转过猛会造成经脉损伤。"));
             var opening = state.getOpening();
             lines.add(text("stage", "开拓：%s", stageName(opening.getStage())),
                 text("hint.stage", "开拓过的经脉才能走周天、给功法付真元。"));

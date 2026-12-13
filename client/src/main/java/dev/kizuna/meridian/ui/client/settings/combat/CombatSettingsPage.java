@@ -54,14 +54,14 @@ public final class CombatSettingsPage implements SettingsPageSession {
         lock = baseline.viewLock();
         root = UIModelLoader.get(Identifier.fromNamespaceAndPath("meridian_ui", "settings"))
                 .expandTemplate(FlowLayout.class, "combat-settings", Map.of());
-        root.child(SettingsWidgets.label(runtime, get("settings.stance", "Combat 姿态设置")));
+        root.child(SettingsWidgets.label(runtime, get("settings.stance", "战斗架势设置")));
         lockButton = button("combat-lock", "", this::toggleLock);
         refreshLock();
         addKey(CombatSettingsAccess.Action.LOCK_VIEW);
         addPreviewButton();
-        root.child(SettingsWidgets.label(runtime, get("settings.face", "Auto Face Target")));
+        root.child(SettingsWidgets.label(runtime, get("settings.face", "自动朝向目标")));
         addKey(CombatSettingsAccess.Action.FACE_TARGET);
-        root.child(SettingsWidgets.label(runtime, get("settings.radius", "自动解除距离（1–128 格）")));
+        root.child(SettingsWidgets.label(runtime, get("settings.radius", "自动解除锁定距离（1–128 格）")));
         radius = UIComponents.textBox(Sizing.fill(SettingsWidgets.FULL), Double.toString(baseline.targetRadius()));
         radius.id("combat-radius");
         root.child(radius);
@@ -71,7 +71,7 @@ public final class CombatSettingsPage implements SettingsPageSession {
         button("combat-save", get("settings.save", "保存"), this::save);
         button("combat-cancel", get("settings.cancel", "取消"), context.closeWindow());
         if (!snapshot.writable()) {
-            message(get("settings.protected", "原配置已保护，当前不可持久化；保存不会覆盖原件"));
+            message(get("settings.protected", "原配置受保护，无法保存修改"));
         }
     }
 
@@ -96,8 +96,8 @@ public final class CombatSettingsPage implements SettingsPageSession {
     private void refreshLock() {
         // OFF/ON 对应持久化偏好，不表示当前有有效战斗会话。
         String key = lock == CombatStanceSettings.ViewLock.ON ? "settings.lock_on" : "settings.lock_off";
-        lockButton.setMessage(Component.literal(get(key, "Lock current view — %s", lock)));
-        lockButton.tooltip(Component.literal(get("settings.lock_hint", "开启：鼠标带动视角和人物朝向；关闭：独立绕看。目标锁定优先。")));
+        lockButton.setMessage(Component.literal(get(key, lock == CombatStanceSettings.ViewLock.ON ? "锁定当前视角：开启" : "锁定当前视角：关闭")));
+        lockButton.tooltip(Component.literal(get("settings.lock_hint", "开启：鼠标同时控制视角与人物朝向；关闭：仅转动视角。目标锁定优先。")));
     }
 
     private void addKey(CombatSettingsAccess.Action action) {
@@ -111,7 +111,7 @@ public final class CombatSettingsPage implements SettingsPageSession {
         row.gap(SettingsWidgets.GAP);
         var button = SettingsWidgets.button(runtime, keyLabel(key), () -> {
             recording = action;
-            message(get("settings.recording", "按键录入中；Esc 取消，Backspace 清除"));
+            message(get("settings.recording", "请按下按键；Esc 取消，Backspace 清除"));
             CombatSettingsAccess.clearInput();
         });
         button.id("combat-key-" + name);
@@ -136,7 +136,7 @@ public final class CombatSettingsPage implements SettingsPageSession {
         var runtime = context.runtime();
         String reason = CombatSettingsAccess.previewUnavailableReason();
         boolean available = reason.isEmpty();
-        root.child(SettingsWidgets.label(runtime, get("settings.third_person", "Change Thirdperson view")));
+        root.child(SettingsWidgets.label(runtime, get("settings.third_person", "切换越肩视角")));
         var button = button("combat-preview", get("settings.adjust", "调整视角"), this::openPreview);
         button.active(available);
         if (!available) {
@@ -199,7 +199,7 @@ public final class CombatSettingsPage implements SettingsPageSession {
         }
         for (var entry : keys.entrySet()) {
             if (entry.getKey() != action && entry.getValue().equals(key)) {
-                return get("settings.conflict_stance", "键位冲突：另一项姿态快捷键");
+                return get("settings.conflict_stance", "键位冲突：另一项架势快捷键");
             }
         }
         var own = CombatSettingsAccess.keyMapping(action);
@@ -208,7 +208,7 @@ public final class CombatSettingsPage implements SettingsPageSession {
                 return get("settings.conflict", "键位冲突：%s", Component.translatable(mapping.getName()).getString());
             }
         }
-        return get("settings.key_updated", "快捷键草稿已更新");
+        return get("settings.key_updated", "快捷键修改已暂存");
     }
 
     private void save() {
@@ -223,7 +223,7 @@ public final class CombatSettingsPage implements SettingsPageSession {
             String keysResult = saveKeys();
             message(configResult.message() + "；" + keysResult);
         } catch (IllegalArgumentException failure) {
-            message(get("settings.invalid_radius", "未保存：自动解除距离须为 1–128 的有限数值"));
+            message(get("settings.invalid_radius", "未保存：自动解除锁定距离必须为 1–128 之间的数值"));
         }
     }
 

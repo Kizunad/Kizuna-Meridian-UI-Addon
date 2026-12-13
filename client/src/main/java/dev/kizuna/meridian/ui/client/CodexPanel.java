@@ -158,7 +158,7 @@ final class CodexPanel extends FlowLayout implements AutoCloseable {
         row.child(fixedLabel(book.name(), color, NAME_WIDTH));
         String countText = learned + "/" + book.volumes().size();
         if (complete) {
-            countText = get("codex.complete", "齐");
+            countText = get("codex.complete", "已齐");
         }
         int countColor = complete ? paper(ThemeTokens.ACCENT) : paper(ThemeTokens.MUTED_TEXT);
         row.child(fixedLabel(countText, countColor, COUNT_WIDTH));

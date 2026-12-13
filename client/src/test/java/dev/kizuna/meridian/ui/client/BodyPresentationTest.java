@@ -156,7 +156,7 @@ public class BodyPresentationTest {
                 .build();
         BodyVisual node = BodyVisual.newBuilder().setTargetKind(BodyTargetKind.TISSUE).setTargetId("tendril").build();
         assertTrue(BodyInformation.lines(body, node).contains("占用：缠绕"));
-        assertTrue(BodyInformation.lines(body, node).contains("空闲恢复半衰期：12.00 秒"));
+        assertTrue(BodyInformation.lines(body, node).contains("空闲疲劳减半时间：12.00 秒"));
         assertTrue(BodyInformation.lines(body.toBuilder().clearActions().build(), node).contains("占用：空闲"));
     }
 
@@ -201,7 +201,7 @@ public class BodyPresentationTest {
         BodyVisual node = scene.layer("crystals").get(0);
         assertTrue(BodyScene.exists(body, node));
         assertTrue(BodyInformation.lines(body, node).contains("HP：3.00 / 9.00"));
-        assertTrue(BodyInformation.lines(body, node).contains("缓存：0.25 / 4.00 元"));
+        assertTrue(BodyInformation.lines(body, node).contains("暂存：0.25 / 4.00 真元"));
 
         // 生物内容声明自己的展示层级；缺省保持可见，未解锁节点不能进入选择列表。
         assertTrue(BodyScene.realmAllows(body, node));

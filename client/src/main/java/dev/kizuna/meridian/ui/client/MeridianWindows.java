@@ -415,8 +415,8 @@ final class MeridianWindows {
         }
         var provider = MeridianSceneExtension.required();
         if (ClientProgression.canCultivate() && provider.lockedReason().isEmpty()) {
-            actions.add(windowAction("practice", WindowText.get("action.circulation", "周天"), "circulation",
-                    WindowText.get("action.circulation_hint", "打开独立周天窗口。")));
+            actions.add(windowAction("practice", WindowText.get("action.circulation", "中焦周天"), "circulation",
+                    WindowText.get("action.circulation_hint", "打开中焦周天窗口。")));
         }
         if (canOpenOperation()) {
             actions.add(windowAction("meridian_operation", WindowText.get("action.opening", "开脉"), "opening",

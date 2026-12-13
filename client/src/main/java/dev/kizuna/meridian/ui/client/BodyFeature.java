@@ -12,7 +12,7 @@ enum BodyFeature {
     ORGAN("organs", "organs", "检视 · 器官", Frame.INSPECTION),
     OVERVIEW("overview", "overview", "概况", Frame.OVERVIEW),
     BREATH("cultivation", "cultivation", "吐纳", Frame.BREATH),
-    AURA("aura", "aura", "此地灵气", Frame.AURA),
+    AURA("aura", "aura", "当地灵气", Frame.AURA),
     MERIDIAN("meridians", "meridian", "经脉", Frame.SCENE),
     PRACTICE("practice", "practice", "", Frame.PRACTICE),
     OPERATION("meridian_operation", "meridian_operation", "经脉操作", Frame.OPERATION);

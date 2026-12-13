@@ -26,7 +26,7 @@ final class MeridianSummaries {
     static final CompactVariant BREATH =
             new CompactVariant("breath", NAME_KEY + "breath", 100, CompactSummary.METER_HEIGHT);
     static final CompactVariant CHANNELS =
-            new CompactVariant("meridians", NAME_KEY + "meridians", 140, TICK_TOP + TICK_HEIGHT);
+            new CompactVariant("meridians", NAME_KEY + "meridians", 160, TICK_TOP + TICK_HEIGHT);
     static final CompactVariant OVERVIEW =
             new CompactVariant("overview", NAME_KEY + "overview", MeridianSceneExtension.OVERVIEW_WIDTH, LINE);
 
@@ -42,11 +42,11 @@ final class MeridianSummaries {
     static void breath(SummaryCanvas canvas, CompactVariant variant, BreathSummary reading) {
         // 短标签沿用当前语言，读数和展开窗使用同一份快照。
         var words = WindowText.MODERN;
-        var head = List.of(main(canvas, words.format("compact.breath_prefix", "息 ")),
+        var head = List.of(main(canvas, words.format("compact.breath_prefix", "吐纳 ")),
                 dim(canvas, words.format("compact.reserve", "余力")));
         var value = main(canvas, reading.reservePercent());
-        var air = dim(canvas, words.format("compact.air", "气 %s", CompactNumbers.percent(reading.air())));
-        var intake = dim(canvas, words.format("compact.intake", "纳 %s", reading.intakeAmount()));
+        var air = dim(canvas, words.format("compact.air", "空气 %s", CompactNumbers.percent(reading.air())));
+        var intake = dim(canvas, words.format("compact.intake", "纳气 %s", reading.intakeAmount()));
         CompactSummary.meter(canvas, variant, new CompactSummary.Meter(head, value, reading.reserve(), air, intake));
     }
 
@@ -59,10 +59,10 @@ final class MeridianSummaries {
     static void channels(SummaryCanvas canvas, CompactVariant variant, MeridianData.Page page) {
         var rows = page.rows();
         var words = WindowText.MODERN;
-        String opened = words.format("compact.opened", "开 %s/%s", page.opened(), rows.size());
+        String opened = words.format("compact.opened", "已通 %s/%s", page.opened(), rows.size());
         double capacity = page.lumen().capacity() + page.wall().capacity();
         String stored = CompactNumbers.coarse(page.meridianTotal()) + "/" + CompactNumbers.coarse(capacity);
-        CompactSummary.left(canvas, 0, 0, List.of(main(canvas, words.format("compact.channel_prefix", "脉 ")),
+        CompactSummary.left(canvas, 0, 0, List.of(main(canvas, words.format("compact.channel_prefix", "经脉 ")),
                 dim(canvas, opened)));
         CompactSummary.right(canvas, variant.width(), 0, main(canvas, words.format("compact.qi", "真元 %s", stored)));
         // 每条经脉一格；格数多到排不下时按小窗宽度均分。

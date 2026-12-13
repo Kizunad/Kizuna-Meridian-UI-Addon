@@ -31,8 +31,8 @@ final class BreathingTips {
             remaining = Math.min(breath.getStaminaRatio(), breath.getAttentionRatio());
         }
         return List.of(
-                line("reserve", "维持 %s", percent(remaining)),
-                line("diaphragm", "横膈肌耐力 %s", percent(breath.getStaminaRatio())),
+                line("reserve", "可维持 %s", percent(remaining)),
+                line("diaphragm", "膈肌耐力 %s", percent(breath.getStaminaRatio())),
                 line("attention", "精力 %s", percent(breath.getAttentionRatio())));
     }
 
@@ -58,13 +58,13 @@ final class BreathingTips {
                 .filter(transit -> outputRoutes.contains(transit.getConnectionId()))
                 .flatMap(transit -> transit.getCargo().getEntriesList().stream()).mapToDouble(Qi::getAmount).sum();
         return new ArrayList<>(List.of(
-                line("absorbed", "本次连接摄入灵气 %s 元", amount(breath.getAbsorbedQi())),
-                line("stored", "炼化后累计入脉 %s 元", amount(breath.getStoredQi())),
-                line("buffer", "呼吸器官缓存 %s 元 · 运往经脉 %s 元",
+                line("absorbed", "本次连接摄入灵气 %s 真元", amount(breath.getAbsorbedQi())),
+                line("stored", "炼化后累计入脉 %s 真元", amount(breath.getStoredQi())),
+                line("buffer", "呼吸器官暂存 %s 真元 · 运往经脉 %s 真元",
                         amount(bufferedQi), amount(inTransitQi)),
-                line("lumen", "当前经脉内腔 %s 元", amount(QiDisplay.lumen(body))),
-                line("total", "身体总真元量 %s 元", amount(totalQi)),
-                line("maximum", "最大真元量 %s 元", amount(maximumQi))));
+                line("lumen", "当前经脉内腔 %s 真元", amount(QiDisplay.lumen(body))),
+                line("total", "身体总真元量 %s 真元", amount(totalQi)),
+                line("maximum", "最大真元量 %s 真元", amount(maximumQi))));
     }
 
     private static String amount(double value) {

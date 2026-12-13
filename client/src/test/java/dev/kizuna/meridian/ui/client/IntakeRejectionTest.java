@@ -20,10 +20,10 @@ public class IntakeRejectionTest {
     public void namesWhereTheBreathGotStuck() {
         // 经脉满了、此地没有灵气、一时接不上各有各的说法；当地有灵气也照受阻的原因写。
         assertEquals("未纳入：经脉已满", IntakeRejection.reason(FailureCode.CAPACITY_EXCEEDED, RICH));
-        assertEquals("未纳入：此地没有灵气", IntakeRejection.reason(FailureCode.ENVIRONMENT_UNAVAILABLE, RICH));
-        assertEquals("未纳入：此地灵气一时接不上",
+        assertEquals("未纳入：当地没有灵气", IntakeRejection.reason(FailureCode.ENVIRONMENT_UNAVAILABLE, RICH));
+        assertEquals("未纳入：周围灵气暂未稳定",
                 IntakeRejection.reason(FailureCode.ENVIRONMENT_INTERVAL_INVALID, RICH));
-        assertEquals("未纳入：经络来不及送", IntakeRejection.reason(FailureCode.THROUGHPUT_EXCEEDED, RICH));
+        assertEquals("未纳入：经脉输送不过来", IntakeRejection.reason(FailureCode.THROUGHPUT_EXCEEDED, RICH));
         // 没有专门说法的失败码也要写一句，不能悄悄不写。
         assertEquals("未纳入：原因见按钮提示", IntakeRejection.reason(FailureCode.REVISION_CONFLICT, RICH));
     }
@@ -34,8 +34,8 @@ public class IntakeRejectionTest {
         // 那多半是手动吐纳没在吸。
         GatheringEnvironment none = GatheringEnvironment.getDefaultInstance();
         GatheringEnvironment thin = RICH.toBuilder().setConcentrationPerBlock(0).build();
-        assertEquals("未纳入：此地没有灵气", IntakeRejection.reason(NONE, none));
-        assertEquals("未纳入：此地没有灵气", IntakeRejection.reason(NONE, thin));
+        assertEquals("未纳入：当地没有灵气", IntakeRejection.reason(NONE, none));
+        assertEquals("未纳入：当地没有灵气", IntakeRejection.reason(NONE, thin));
         assertEquals("", IntakeRejection.reason(NONE, RICH));
     }
 
@@ -51,8 +51,8 @@ public class IntakeRejectionTest {
     @Test
     public void wrapsByLetterAndEndsTheSecondLineWithAnOmission() {
         // 八格宽：十三个字折成两行；二十二个字两行放不下，第二行末尾换成省略号，每行都不超宽。
-        assertEquals(List.of("未纳入：此地灵气", "一时接不上"),
-                IntakeRejection.lines("", "未纳入：此地灵气一时接不上", BY_LETTER, 8));
+        assertEquals(List.of("未纳入：周围灵气", "暂未稳定"),
+                IntakeRejection.lines("", "未纳入：周围灵气暂未稳定", BY_LETTER, 8));
         List<String> cut = IntakeRejection.lines("器官或目标经脉已满，等待真元转移或拓宽经脉。", "", BY_LETTER, 8);
         assertEquals(List.of("器官或目标经脉已", "满，等待真元转…"), cut);
         assertEquals(IntakeRejection.MAX_LINES, cut.size());

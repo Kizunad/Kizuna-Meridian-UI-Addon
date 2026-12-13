@@ -78,7 +78,7 @@ final class CombatBookPanel extends FlowLayout implements WindowInputHandler, Au
         detail = content.childById(FlowLayout.class, "detail");
         slots = content.childById(FlowLayout.class, "slots");
         slots.gap(GAP);
-        String label = get("settings.stance_button", "姿态设置");
+        String label = get("settings.stance_button", "架势设置");
         var settings = dev.kizuna.meridian.ui.client.settings.SettingsWidgets.button(runtime, label, () -> {
             // 通过公开接口定位同一设置窗口，不为功法页另建配置副本。
             var result = dev.kizuna.meridian.ui.api.settings.MeridianSettings.open(
