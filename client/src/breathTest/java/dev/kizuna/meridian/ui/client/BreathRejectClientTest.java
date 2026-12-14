@@ -1,6 +1,16 @@
 package dev.kizuna.meridian.ui.client;
 
 import dev.kizuna.inventoryui.client.InventoryUiClient;
+import dev.kizuna.inventoryui.workspace.UiVersion;
+import dev.kizuna.meridian.protocol.pb.GatheringMessages.GatheringResponse;
+import dev.kizuna.meridian.protocol.pb.MeridianMessages.FailureCode;
+import dev.kizuna.meridian.protocol.pb.MeridianMessages.RequestFailure;
+import org.lwjgl.glfw.GLFW;
+import dev.kizuna.meridian.fabric.MeridianChannels;
+import dev.kizuna.meridian.protocol.pb.BreathingMessages.BreathAction;
+import dev.kizuna.meridian.protocol.pb.BreathingMessages.BreathControl;
+import dev.kizuna.meridian.protocol.pb.GatheringMessages.GatheringRequest;
+import net.minecraft.network.protocol.common.ServerboundCustomPayloadPacket;
 import dev.kizuna.inventoryui.window.UiWindowManager.WindowState;
 import dev.kizuna.meridian.progression.client.ClientProgression;
 import dev.kizuna.meridian.protocol.pb.GatheringMessages.GatheringView;
@@ -44,7 +54,23 @@ public final class BreathRejectClientTest implements ClientModInitializer {
     private static final List<String> ROOM = List.of("fill ~-3 ~-1 ~-3 ~3 ~-1 ~3 minecraft:stone",
             "fill ~-3 ~ ~-3 ~3 ~3 ~3 minecraft:air");
 
-    private enum Stage { PREPARE, ARRIVE, OPEN, START, BARREN, RETURN, REOPEN, RESTART, HOME, DONE }
+    private enum Stage { PREPARE, ARRIVE, OPEN, START, BARREN, LAYOUT, RETURN, REOPEN, RESTART, HOME, CONFLICT, DONE }
+
+    /** 排版检查：原版默认窗口 854×480（GUI 自动缩放）下，吐纳窗口默认大小和能缩到的最小，两版窗口各看一遍。 */
+    private record LayoutCase(UiVersion version, boolean smallest) { }
+
+    private static final List<LayoutCase> LAYOUT_CASES = List.of(new LayoutCase(UiVersion.CLASSIC, false),
+            new LayoutCase(UiVersion.CLASSIC, true), new LayoutCase(UiVersion.MODERN, false),
+            new LayoutCase(UiVersion.MODERN, true));
+    /** 被拒的回执写在那一行：一条没有译文的内部码，一条最长的有译文的。 */
+    private static final List<FailureCode> LAYOUT_FAILURES = List.of(FailureCode.REQUEST_ID_CONFLICT,
+            FailureCode.CAPACITY_EXCEEDED);
+    private static final int VANILLA_WIDTH = 854;
+    private static final int VANILLA_HEIGHT = 480;
+    /** 换尺寸、开窗后等这么多 tick 排版落定；每条回执再等这么多 tick 画出来。 */
+    private static final int LAYOUT_SETTLE_TICKS = 30;
+    private static final int LAYOUT_SHOW_TICKS = 10;
+    private static final int SIZE_WAIT_TICKS = 200;
 
     private Stage stage = Stage.PREPARE;
     private int ticks;
@@ -53,11 +79,21 @@ public final class BreathRejectClientTest implements ClientModInitializer {
     private BodyUiModule module;
     private WindowState window;
     private boolean startClicked;
+    private boolean automaticClicked;
+    private static final int START_WAIT_TICKS = 200;
     private int screenshots;
     private int firstWritten = -1;
     private String written = "";
     private double storedAtHome;
     private final StringBuilder shotFacts = new StringBuilder(FACTS_HEADER);
+    private final List<String> layoutProblems = new java.util.ArrayList<>();
+    /** 撞号后看这么多 tick：够查一次、重发一次、收到回执。 */
+    private static final int CONFLICT_TICKS = 60;
+    private long conflictSequence;
+    private String conflictShown = "";
+    private int sizeWaitTicks;
+    private boolean sizeWaiting;
+    private int layoutChecks;
 
     @Override
     public void onInitializeClient() {
@@ -83,10 +119,12 @@ public final class BreathRejectClientTest implements ClientModInitializer {
                 case OPEN -> open(Stage.START);
                 case START -> start(Stage.BARREN);
                 case BARREN -> barren(client);
+                case LAYOUT -> layout(client);
                 case RETURN -> arrive(client, Level.OVERWORLD, Stage.REOPEN);
                 case REOPEN -> open(Stage.RESTART);
                 case RESTART -> restart();
                 case HOME -> home(client);
+                case CONFLICT -> conflict(client);
                 case DONE -> { }
             }
         } catch (Throwable failure) {
@@ -127,6 +165,7 @@ public final class BreathRejectClientTest implements ClientModInitializer {
         runtime.openWorkspace();
         window = runtime.open("meridian_ui:cultivation", null);
         startClicked = false;
+        automaticClicked = false;
         next(after);
     }
 
@@ -146,11 +185,14 @@ public final class BreathRejectClientTest implements ClientModInitializer {
         if (!breath.getAvailable() || breath.getActive()) {
             return;
         }
-        if (!breath.getAutomatic()) {
+        if (!breath.getAutomatic() && !automaticClicked) {
             BreathClipTools.click(module, "breathing-automatic");
+            automaticClicked = true;
         }
-        BreathClipTools.click(module, "breathing-start");
-        startClicked = true;
+        // 窗口开着会定时查一次状态，查询在途时「开始」暂不可点；和玩家一样等它能点了再点，最多等 START_WAIT_TICKS。
+        startClicked = BreathClipTools.tryClick(module, "breathing-start");
+        checkState(startClicked || ticks - stageTick < SETTLE_TICKS + START_WAIT_TICKS,
+                "「开始」一直点不上");
     }
 
     private void barren(Minecraft client) {
@@ -167,8 +209,91 @@ public final class BreathRejectClientTest implements ClientModInitializer {
         }
         checkState(firstWritten >= QUIET_TICKS, "原因出现得太早或者没出现：第 " + firstWritten + " tick");
         checkState(line.startsWith("未纳入："), "拍完时窗口没写原因：" + line);
-        command = BreathClipTools.run(client, HOME);
-        next(Stage.RETURN);
+        next(Stage.LAYOUT);
+    }
+
+    private void layout(Minecraft client) {
+        // 每组：换到 854×480、换版、重开窗口（最小那组再把窗口拉到最小），等排版落定；
+        // 然后照服务端回执的样子把两条被拒依次交给正式模块，各拍一张、量一遍。
+        int elapsed = ticks - stageTick;
+        int perFailure = LAYOUT_SHOW_TICKS;
+        int perCase = LAYOUT_SETTLE_TICKS + LAYOUT_FAILURES.size() * perFailure;
+        int index = elapsed / perCase;
+        if (index >= LAYOUT_CASES.size()) {
+            // 排版问题先记着，撞号那段照样跑完，两边的问题一起报。
+            var runtime = InventoryUiClient.runtime();
+            runtime.uiVersion(BreathClipTools.version());
+            GLFW.glfwSetWindowSize(client.getWindow().handle(), 1280, 960);
+            client.options.guiScale().set(GUI_SCALE);
+            client.resizeGui();
+            command = BreathClipTools.run(client, HOME);
+            next(Stage.RETURN);
+            return;
+        }
+        LayoutCase scene = LAYOUT_CASES.get(index);
+        int step = elapsed % perCase;
+        var runtime = InventoryUiClient.runtime();
+        if (step == 0) {
+            sizeWaitTicks = 0;
+            GLFW.glfwSetWindowSize(client.getWindow().handle(), VANILLA_WIDTH, VANILLA_HEIGHT);
+            client.options.guiScale().set(0);
+            client.resizeGui();
+            runtime.uiVersion(scene.version());
+            runtime.openWorkspace();
+            window = runtime.open("meridian_ui:cultivation", null);
+        }
+        if (step > 0 && step < LAYOUT_SETTLE_TICKS && !vanillaSized(client)) {
+            // 窗口管理器偶尔吞掉头一次改尺寸（上一轮头一组一直停在 1280×960）：没到 854×480 就停在这一步，
+            // 每 5 tick 再要一次，到了再按真尺寸排；等太久就直接报。
+            checkState(++sizeWaitTicks <= SIZE_WAIT_TICKS, "游戏窗口一直改不到 854×480，停在 "
+                    + client.getWindow().getWidth() + "×" + client.getWindow().getHeight());
+            if (sizeWaitTicks % 5 == 0) {
+                GLFW.glfwSetWindowSize(client.getWindow().handle(), VANILLA_WIDTH, VANILLA_HEIGHT);
+            }
+            stageTick++;
+            sizeWaiting = true;
+            return;
+        }
+        if (sizeWaiting) {
+            sizeWaiting = false;
+            client.resizeGui();
+        }
+        if (step == 5) {
+            // 改窗口大小是异步的：头一组时窗口事件晚到，开窗那一下还按旧尺寸排；落定后再按真尺寸排一遍。
+            client.resizeGui();
+        }
+        if (step == 8 && scene.smallest()) {
+            // 和玩家拖右下角一样走窗口管理器的改尺寸，填 1×1 由它夹到这个窗口允许的最小。
+            checkState(runtime.workspace().windows().resize(window.key(), "1", "1"), "吐纳窗口改不了尺寸");
+        }
+        if (step < LAYOUT_SETTLE_TICKS) {
+            return;
+        }
+        int shown = step - LAYOUT_SETTLE_TICKS;
+        FailureCode code = LAYOUT_FAILURES.get(shown / perFailure);
+        module.receiveGathering(GatheringResponse.newBuilder().setProtocolVersion(1).setRequestId("state")
+                .setFailure(RequestFailure.newBuilder().setCode(code)).build());
+        if (shown % perFailure != perFailure - 1) {
+            return;
+        }
+        String label = String.format(Locale.ROOT, "%s%s窗口 %s", scene.version(), scene.smallest() ? "最小" : "默认",
+                code);
+        BreathClipTools.capture(client, String.format(Locale.ROOT, "layout_%02d_%s_%s_%s.png", layoutChecks++,
+                scene.version().name().toLowerCase(Locale.ROOT), scene.smallest() ? "min" : "default",
+                code.name().toLowerCase(Locale.ROOT)));
+        String found = BreathNoticeLayout.problems(client, module.cultivationPanel(), label);
+        if (!vanillaSized(client)) {
+            found = (found.isEmpty() ? label : found) + "：游戏窗口不是 854×480，而是 " + client.getWindow().getWidth()
+                    + "×" + client.getWindow().getHeight();
+        }
+        if (!found.isEmpty()) {
+            layoutProblems.add(found);
+        }
+    }
+
+    private static boolean vanillaSized(Minecraft client) {
+        // 游戏窗口此刻是不是原版默认的 854×480。
+        return client.getWindow().getWidth() == VANILLA_WIDTH && client.getWindow().getHeight() == VANILLA_HEIGHT;
     }
 
     private void restart() {
@@ -193,7 +318,59 @@ public final class BreathRejectClientTest implements ClientModInitializer {
         double gained = module.gatheringView().getBreathing().getStoredQi() - storedAtHome;
         checkState(gained >= VISIBLE_QI, "回到主世界以后纳入量没涨：" + gained);
         checkState(line.isEmpty(), "纳入量在涨，窗口还写着：" + line);
-        finish(client, null);
+        next(Stage.CONFLICT);
+    }
+
+    private void conflict(Minecraft client) {
+        // 撞号：服务端替玩家发了一条吐纳控制（像走动时替玩家结束吐纳那样，用掉下一个序号），玩家同一刻点了「自动」。
+        // 玩家这一下的回执是序号冲突；窗口不能把内部码写出来，玩家取消自动的意图也不能丢。
+        int elapsed = ticks - stageTick;
+        GatheringView view = module.gatheringView();
+        if (elapsed == SETTLE_TICKS) {
+            var breath = view.getBreathing();
+            checkState(breath.getActive() && breath.getAutomatic(), "撞号前应在自动吐纳：" + breath);
+            long sequence = breath.getSequence() + 1;
+            String body = view.getBody().getId();
+            var server = client.getSingleplayerServer();
+            var playerId = client.player.getUUID();
+            // 在整合服线程上等它处理完，这一 tick 里客户端还收不到回执，接着点的那一下必然用同一个序号。
+            CompletableFuture.runAsync(() -> server.getPlayerList().getPlayer(playerId).connection
+                    .handleCustomPayload(new ServerboundCustomPayloadPacket(MeridianChannels.GATHERING_REQUEST.payload(
+                            GatheringRequest.newBuilder().setProtocolVersion(1)
+                                    .setRequestId(java.util.UUID.randomUUID().toString()).setBodyId(body)
+                                    .setBreath(BreathControl.newBuilder().setAction(BreathAction.HOLD)
+                                            .setSequence(sequence))
+                                    .build().toByteArray()))), server).join();
+            BreathClipTools.click(module, "breathing-automatic");
+            conflictSequence = sequence;
+            BreathClipTools.capture(client, "conflict_0_clicked.png");
+            return;
+        }
+        if (elapsed <= SETTLE_TICKS) {
+            return;
+        }
+        String line = String.join(" / ", noticeLines());
+        if (!line.isEmpty() && !line.startsWith("未纳入：") && conflictShown.isEmpty()) {
+            conflictShown = line;
+            BreathClipTools.capture(client, "conflict_1_shown.png");
+        }
+        if (elapsed < SETTLE_TICKS + CONFLICT_TICKS) {
+            return;
+        }
+        BreathClipTools.capture(client, "conflict_2_after.png");
+        var breath = module.gatheringView().getBreathing();
+        var problems = new java.util.ArrayList<String>();
+        if (!layoutProblems.isEmpty()) {
+            problems.add("吐纳窗口受阻那一行排版有问题：" + String.join(" || ", layoutProblems));
+        }
+        if (!conflictShown.isEmpty()) {
+            problems.add("撞号后窗口写了被拒：" + conflictShown);
+        }
+        if (breath.getSequence() <= conflictSequence || breath.getAutomatic()) {
+            problems.add("撞号后玩家取消自动的那一下没有生效：序号 " + breath.getSequence() + "（撞的是 "
+                    + conflictSequence + "），自动 " + breath.getAutomatic());
+        }
+        finish(client, problems.isEmpty() ? null : String.join(" ### ", problems));
     }
 
     private List<String> noticeLines() {
@@ -231,7 +408,9 @@ public final class BreathRejectClientTest implements ClientModInitializer {
         try {
             Files.writeString(REPORT, "success=" + (failure == null) + "\nfailure=" + failure
                     + "\nscreenshots=" + screenshots + "\nfirst_written_tick=" + firstWritten
-                    + "\nwritten=" + written + "\n");
+                    + "\nwritten=" + written + "\nlayout_checks=" + layoutChecks
+                    + "\nlayout_problems=" + String.join(" || ", layoutProblems)
+                    + "\nconflict_shown=" + conflictShown + "\n");
             Files.writeString(FACTS, shotFacts);
         } catch (Exception error) {
             throw new IllegalStateException(error);

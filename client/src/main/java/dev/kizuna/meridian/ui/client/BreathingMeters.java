@@ -42,6 +42,10 @@ final class BreathingMeters {
     private static final int RESERVE_HEIGHT = 4;
     private static final int STOP_OVERHANG = 3;
     private static final int FOOTER_CLEARANCE = 28;
+    /** 肺图那一块：高 84；窄窗口里宽 72、离左边 6。 */
+    private static final int AIR_HEIGHT = 84;
+    private static final int AIR_COMPACT_WIDTH = 72;
+    private static final int AIR_COMPACT_LEFT = 6;
     /** 主按钮的下沿离场景底边这么远，底下那一行留给操作提示。 */
     private static final int ACTION_BOTTOM = 34;
     /** 余力条的下沿：上边距 12、高 24。 */
@@ -111,8 +115,8 @@ final class BreathingMeters {
         emblem.positioning(Positioning.relative(0, 0));
         action.positioning(Positioning.relative(50, 100));
         action.margins(Insets.bottom(ACTION_BOTTOM));
-        air.sizing(Sizing.fixed(compact ? 72 : 80), Sizing.fixed(84));
-        air.margins(Insets.of(0, FOOTER_CLEARANCE, compact ? 6 : 12, 0));
+        air.sizing(Sizing.fixed(compact ? AIR_COMPACT_WIDTH : 80), Sizing.fixed(AIR_HEIGHT));
+        air.margins(Insets.of(0, FOOTER_CLEARANCE, compact ? AIR_COMPACT_LEFT : 12, 0));
         // 矮窗口里纳入量那一块不能顶到余力条：高度收到放得下的那么多（至少留「纳入」那一行），放不下的明细行不画。
         int qiBottom = compact ? QI_COMPACT_BOTTOM : FOOTER_CLEARANCE;
         int qiRoom = height - qiBottom - RESERVE_BOTTOM - QI_GAP;
@@ -121,7 +125,7 @@ final class BreathingMeters {
         qi.margins(Insets.of(0, qiBottom, 0, compact ? QI_COMPACT_RIGHT : 12));
         action.sizing(Sizing.fixed(compact ? 104 : 120), Sizing.fixed(compact ? 26 : 30));
         reserve.horizontalSizing(Sizing.fill(compact ? 78 : 64));
-        arrangeNotice(width, compact);
+        arrangeNotice(width, height, compact);
         emblem.margins(Insets.of(compact ? EMBLEM_COMPACT_TOP : EMBLEM_MARGIN, 0, EMBLEM_MARGIN, 0));
     }
 
@@ -137,7 +141,7 @@ final class BreathingMeters {
         }
     }
 
-    private void arrangeNotice(int width, boolean compact) {
+    private void arrangeNotice(int width, int height, boolean compact) {
         // 宽窗口居中写在余力条下面。窄窗口里余力条下面左边是徽记、右边是抬上来的纳入量，原因写在两者中间。
         if (!compact) {
             notice.positioning(Positioning.relative(50, 0));
@@ -146,6 +150,10 @@ final class BreathingMeters {
             return;
         }
         int left = EMBLEM_MARGIN + EnvironmentEmblem.SIZE + NOTICE_GAP;
+        if (height - FOOTER_CLEARANCE - AIR_HEIGHT < NOTICE_TOP + NOTICE_HEIGHT) {
+            // 窗口矮到左下的肺图顶进了这一带：原因再往右让过肺图，折成两行也不压在肺上。
+            left = Math.max(left, AIR_COMPACT_LEFT + AIR_COMPACT_WIDTH + NOTICE_GAP);
+        }
         int right = QI_COMPACT_WIDTH + QI_COMPACT_RIGHT + NOTICE_GAP;
         notice.positioning(Positioning.absolute(left, NOTICE_TOP));
         notice.margins(Insets.none());

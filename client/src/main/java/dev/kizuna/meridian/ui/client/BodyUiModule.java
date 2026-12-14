@@ -65,6 +65,11 @@ public final class BodyUiModule implements ClientModule {
     private String pendingRequest = "";
     private String gatheringError = "";
     private long breathSequence;
+    /** 在途的那条吐纳控制（不带序号）；在途的不是吐纳控制时为空。 */
+    private BreathControl sentBreath;
+    /** 连着几次吐纳控制撞了序号；查过一次还撞就不再重发，照常报错。 */
+    private int sequenceRetries;
+    private static final int MAX_SEQUENCE_RETRIES = 2;
     private BreathControl queuedBreath;
     private final MeridianWindows meridians = new MeridianWindows(this::syncIntrospection);
     private final ModernBodyWindows modern =
@@ -516,6 +521,7 @@ public final class BodyUiModule implements ClientModule {
             var request = GatheringRequest.newBuilder()
                     .setBreath(sequenced);
             sendGathering(request);
+            sentBreath = control;
         }
     }
 
@@ -527,6 +533,7 @@ public final class BodyUiModule implements ClientModule {
     private void sendGathering(GatheringRequest.Builder request) {
         // 请求发出后等业务回执，重复按钮不会排出多次摄入。
         pendingRequest = UUID.randomUUID().toString();
+        sentBreath = null;
         gatheringError = "";
         showGathering();
         var message = request.setProtocolVersion(1)
@@ -550,8 +557,30 @@ public final class BodyUiModule implements ClientModule {
             return;
         }
         boolean reply = response.getRequestId().equals(pendingRequest);
+        BreathControl lost = null;
         if (reply) {
             pendingRequest = "";
+            lost = sentBreath;
+            sentBreath = null;
+        }
+        if (response.hasView() && response.getView().hasBreathing()) {
+            // 序号只往前走：哪怕这份视图因为身体版本没被采用，它报的权威序号也要记住，下一条控制才不会撞号。
+            breathSequence = Math.max(breathSequence, response.getView().getBreathing().getSequence());
+        }
+        if (reply && lost != null && response.hasFailure() && response.getFailure().getCode()
+                == dev.kizuna.meridian.protocol.pb.MeridianMessages.FailureCode.REQUEST_ID_CONFLICT
+                && sequenceRetries < MAX_SEQUENCE_RETRIES) {
+            // 这个序号被服务端替玩家发的控制先用掉了（走动、肺炼时替玩家结束吐纳），不是玩家做错了什么，不报错：
+            // 先查一次拿到权威序号；开始、结束、切换自动这类明确的意图再按新序号重发，吸呼方向的续期丢掉，下一下自然跟上。
+            sequenceRetries++;
+            if (queuedBreath == null && !continuesBreathing(lost.getAction())) {
+                queuedBreath = lost;
+            }
+            sendGathering(GatheringRequest.newBuilder().setInspect(InspectGathering.getDefaultInstance()));
+            return;
+        }
+        if (reply && lost != null && !response.hasFailure()) {
+            sequenceRetries = 0;
         }
         if (response.hasFailure() && (reply || response.getRequestId().equals("state"))) {
             gatheringError = UiErrors.gatheringFailure(response.getFailure().getCode());
@@ -755,6 +784,8 @@ public final class BodyUiModule implements ClientModule {
         pendingRequest = "";
         gatheringError = "";
         queuedBreath = null;
+        sentBreath = null;
+        sequenceRetries = 0;
         breathSequence = 0;
     }
 }

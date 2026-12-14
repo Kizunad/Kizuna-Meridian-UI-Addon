@@ -54,10 +54,14 @@ final class BreathClipTools {
 
     static void click(BodyUiModule module, String id) {
         // 用真实的鼠标按下事件点正式组件。
+        checkState(tryClick(module, id), "点 " + id + " 没有反应");
+    }
+
+    static boolean tryClick(BodyUiModule module, String id) {
+        // 和 click 一样点，但按钮这一刻不可用（窗口正等一条查询回执）时只回报没点上，由调用方下一 tick 再点。
         UIComponent target = module.cultivationPanel().root().childById(UIComponent.class, id);
-        boolean handled = target.onMouseDown(new MouseButtonEvent(target.x() + 4, target.y() + 4,
+        return target.onMouseDown(new MouseButtonEvent(target.x() + 4, target.y() + 4,
                 new MouseButtonInfo(0, 0)), false);
-        checkState(handled, "点 " + id + " 没有反应");
     }
 
     static void capture(Minecraft client, String name) {

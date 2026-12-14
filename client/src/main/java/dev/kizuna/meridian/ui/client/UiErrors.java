@@ -19,7 +19,7 @@ public final class UiErrors {
                     WindowText.get("failure.operation.access_denied", "当前无法执行该操作");
             case BODY_DEAD ->
                     WindowText.get("failure.operation.body_dead", "身体已经死亡，无法操作");
-            default -> WindowText.get("failure.action_code", "操作未完成（%s）", code.name());
+            default -> unexplained("operation", code);
         };
     }
     public static final String TUTORIAL_SAVE = "无法保存吐纳指引已读偏好";
@@ -42,7 +42,7 @@ public final class UiErrors {
                     WindowText.get("failure.opening.opening_requirements_unmet", "开拓条件未满足，请检查储量、器官耐力和精力。");
             case OPENING_NOT_ACTIVE ->
                     WindowText.get("failure.opening.opening_not_active", "当前没有正在执行的开脉任务。");
-            case OPENING_RULE_NOT_FOUND -> openingUnavailable();
+            case OPENING_RULE_NOT_FOUND, OPENING_POLICY_UNAVAILABLE -> openingUnavailable();
             case REVISION_CONFLICT ->
                     WindowText.get("failure.opening.revision_conflict", "身体状态刚刚变化，请根据最新数值重新操作。");
             case ACCESS_DENIED ->
@@ -51,15 +51,17 @@ public final class UiErrors {
                     WindowText.get("failure.opening.body_dead", "身体已经死亡，无法操作经脉。");
             case MODULE_UNAVAILABLE, ROUTE_UNAVAILABLE ->
                     WindowText.get("failure.opening.module_unavailable", "经脉、器官或通路已失去功能，请查看身体状态。");
-            default -> WindowText.get("failure.opening_code", "操作未完成：%s", code.name());
+            case CAPACITY_EXCEEDED -> capacityExceeded();
+            case ORGAN_BUSY, GATHERING_BUSY, TISSUE_LOAD_EXCEEDED, ACTION_ALREADY_ACTIVE, ACTION_LIMIT_EXCEEDED ->
+                    organBusy();
+            default -> unexplained("opening", code);
         };
     }
 
     public static String gatheringFailure(dev.kizuna.meridian.protocol.pb.MeridianMessages.FailureCode code) {
         // 失败原因同时指向调整入口，不通过服务端异常文案猜测业务状态。
         return switch (code) {
-            case CAPACITY_EXCEEDED ->
-                    WindowText.get("failure.gathering.capacity_exceeded", "器官或目标经脉已满，等待真元转移或拓宽经脉。");
+            case CAPACITY_EXCEEDED -> capacityExceeded();
             case INSUFFICIENT_QI ->
                     WindowText.get("failure.gathering.insufficient_qi", "所选原料不足，请切换配方或更换修炼地点。");
             case ENVIRONMENT_BUDGET_EXCEEDED ->
@@ -72,8 +74,8 @@ public final class UiErrors {
                     WindowText.get("failure.gathering.meridian_unopened", "起始经脉未通，无法主动抽调真元。");
             case REVISION_CONFLICT ->
                     WindowText.get("failure.gathering.revision_conflict", "身体状态已变化，请刷新并重新选择。");
-            case ORGAN_BUSY, GATHERING_BUSY ->
-                    WindowText.get("failure.gathering.organ_busy", "已有任务正在执行，请等待完成。");
+            case ORGAN_BUSY, GATHERING_BUSY, TISSUE_LOAD_EXCEEDED, ACTION_ALREADY_ACTIVE, ACTION_LIMIT_EXCEEDED ->
+                    organBusy();
             case THROUGHPUT_EXCEEDED ->
                     WindowText.get("failure.gathering.throughput_exceeded", "通路吞吐已被占用，请稍后重试。");
             case PENDING_TIME_EVENT, TIME_REQUIRES_SETTLEMENT ->
@@ -84,9 +86,26 @@ public final class UiErrors {
                     WindowText.get("failure.gathering.body_dead", "角色已死亡，无法继续吐纳。");
             case RECIPE_INCOMPATIBLE, RECIPE_NOT_FOUND ->
                     WindowText.get("failure.gathering.recipe_incompatible", "配方已不可用，请刷新选项。");
-            default -> WindowText.get("failure.gathering_code", "吐纳未完成：%s", code.name());
+            default -> unexplained("gathering", code);
         };
     }
+
+    private static String capacityExceeded() {
+        return WindowText.get("failure.gathering.capacity_exceeded", "器官或目标经脉已满，等待真元转移或拓宽经脉。");
+    }
+
+    private static String organBusy() {
+        // 身体被别的动作占着（器官、组织负荷、动作名额），玩家能做的都是等它做完。
+        return WindowText.get("failure.gathering.organ_busy", "已有任务正在执行，请等待完成。");
+    }
+
+    /** 没有专门说明的失败码：内部码只进日志，玩家看到一句通用的提示。 */
+    static String unexplained(String request, dev.kizuna.meridian.protocol.pb.MeridianMessages.FailureCode code) {
+        org.slf4j.LoggerFactory.getLogger("meridian_ui").warn("{} 请求被拒，没有对应提示的失败码：{}", request, code);
+        return WindowText.get("failure.generic", GENERIC_FAILURE);
+    }
+
+    public static final String GENERIC_FAILURE = "刚才没能生效，请再试一次。";
     public static final String INVALID_PRESENTATION = "身体模型资源无效：";
     public static final String INVALID_BREATHING_PRESENTATION = "吐纳展示的表层或气流入口缺失";
     public static final String INVALID_ANIMATION_BONE = "动画挂点不存在：";

@@ -280,7 +280,14 @@ final class ModernCultivationPanel implements CultivationPanel {
         int emblemSize = EnvironmentEmblem.SIZE / 2;
         MeridianPanel.place(emblem, PADDING + EMBLEM_MARGIN, PADDING + EMBLEM_MARGIN, emblemSize, emblemSize);
         int noticeHeight = NOTICE_LINES * LINE;
-        MeridianPanel.place(notice, PADDING + GAP, PADDING + wellHeight - 1 - noticeHeight, inner - GAP * 2,
+        int noticeTop = PADDING + wellHeight - 1 - noticeHeight;
+        int noticeLeft = PADDING + GAP;
+        int emblemBottom = PADDING + EMBLEM_MARGIN + emblemSize;
+        if (noticeTop < emblemBottom + GAP) {
+            // 窗口缩矮了，受阻那两行升到环境图标旁边：从图标右边起写，不压图标。
+            noticeLeft = PADDING + EMBLEM_MARGIN + emblemSize + GAP;
+        }
+        MeridianPanel.place(notice, noticeLeft, noticeTop, Math.max(1, PADDING + inner - GAP - noticeLeft),
                 noticeHeight);
         int reserveTop = PADDING + wellHeight + GAP;
         MeridianPanel.place(reserve, PADDING, reserveTop, inner, BreathSheet.RESERVE_HEIGHT);
