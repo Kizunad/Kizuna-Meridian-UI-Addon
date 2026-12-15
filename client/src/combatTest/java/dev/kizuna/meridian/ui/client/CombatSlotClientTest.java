@@ -20,7 +20,7 @@ import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.network.chat.contents.KeybindContents;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.toasts.SystemToast;
@@ -187,11 +187,13 @@ public final class CombatSlotClientTest implements ClientModInitializer {
         // 右页写出这一式的数值、持物和境界；底部常驻一行讲怎么进架势、怎么放，键名取玩家的绑定。
         String lines = panel.childById(LabelComponent.class, "combat-detail-lines").text().getString();
         checkState(lines.contains("真元：") && lines.contains("冷却：") && lines.contains("施放："), "详情页缺数值：" + lines);
-        checkState(lines.contains("持物：不需要") && lines.contains("境界："), "详情页缺持物或境界：" + lines);
+        checkState(lines.contains("手持：不限") && lines.contains("境界："), "详情页缺持物或境界：" + lines);
         var hint = panel.childById(LabelComponent.class, "stance-hint").text();
         checkState(hint.getString().contains("进入战斗架势"), "底部没有架势键那一行");
-        checkState(hint.getSiblings().stream().anyMatch(part -> part.getContents() instanceof KeybindContents),
-                "架势键没有按玩家的绑定显示");
+        // 键名在拼句时就按玩家的绑定写成了字串，组件树里不再有按键组件。
+        var key = Component.keybind("key.meridian_combat.stance").getString();
+        checkState(hint.getString().contains("按 " + key + " 进入战斗架势"),
+                "架势键没有按玩家的绑定显示：" + hint.getString());
     }
 
     private void dragSlots() {
