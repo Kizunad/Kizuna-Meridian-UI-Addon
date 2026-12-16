@@ -34,6 +34,11 @@ record CodexCatalog(List<Book> books) {
         }
         var books = new ArrayList<Book>();
         grouped.forEach((id, volumes) -> books.add(new Book(id, bookNames.get(id), volumes)));
+        // 别的附属登记的外挂书排在全部功法书之后；没人登记时目录和原来一样。
+        for (var book : CodexEntries.books()) {
+            var volumes = book.entries().stream().map(Volume::of).toList();
+            books.add(new Book(book.id(), book.name().getString(), volumes));
+        }
         return new CodexCatalog(books);
     }
 
@@ -63,8 +68,20 @@ record CodexCatalog(List<Book> books) {
     }
 
     record Volume(String id, String name, String fullName, Identifier itemId, List<NamedTechnique> techniques,
-                  List<String> prerequisiteIds, Map<String, String> prerequisiteNames, List<ScrollDrop> drops) {
-        // 一卷：图鉴要用的身份、名字、式、前置与掉落声明。
+                  List<String> prerequisiteIds, Map<String, String> prerequisiteNames, List<ScrollDrop> drops,
+                  CodexEntries.Entry entry) {
+        // 一卷：图鉴要用的身份、名字、式、前置与掉落声明；外挂条目另带登记方的条目，功法卷为空。
+        static Volume of(CodexEntries.Entry entry) {
+            // 外挂条目没有式、前置和掉落，卷名就是全名。
+            String name = entry.name().getString();
+            return new Volume(entry.id(), name, name, entry.icon(), List.of(), List.of(), Map.of(), List.of(), entry);
+        }
+
+        boolean external() {
+            // 外挂条目的状态和正文都由登记方提供。
+            return entry != null;
+        }
+
         static Volume of(Scroll scroll) {
             // 前置卷名由卷轴目录解析好，图鉴不重复解析其他清单。
             var volume = scroll.volume();
@@ -74,7 +91,7 @@ record CodexCatalog(List<Book> books) {
             }
             return new Volume(volume.getId(), scroll.name(), scroll.displayName(),
                     Identifier.parse(scroll.itemId()), scroll.techniques(), volume.getPrerequisiteVolumeIdsList(),
-                    names, volume.getScrollDropsList());
+                    names, volume.getScrollDropsList(), null);
         }
 
         Set<String> techniqueIds() {
@@ -83,7 +100,10 @@ record CodexCatalog(List<Book> books) {
         }
 
         int minimumRealm() {
-            // 一卷里最低的那一式决定这卷能不能开始练；未声明境界按游炁算。
+            // 一卷里最低的那一式决定这卷能不能开始练；未声明境界按游炁算。外挂条目用登记的境界。
+            if (external()) {
+                return entry.minimumRealm();
+            }
             return techniques.stream().mapToInt(Volume::realmOf).min().orElse(1);
         }
 

@@ -45,9 +45,24 @@ final class CodexMoments {
         return catalog;
     }
 
+    static boolean loaded() {
+        // 外挂登记要赶在目录第一次读取之前。
+        return catalog != null;
+    }
+
     private static void learned(Scroll scroll) {
+        // 读卷学会：卷全名来自卷轴目录。
+        light(scroll.volume().getId(), scroll.displayName());
+    }
+
+    static void learnedEntry(String entryId) {
+        // 外挂条目学会：卷全名来自登记方；目录里没有这个身份就不弹。
+        catalog().volume(entryId).filter(CodexCatalog.Volume::external)
+                .ifPresent(volume -> light(volume.id(), volume.fullName()));
+    }
+
+    private static void light(String volumeId, String displayName) {
         // 进度把刚学会的这卷算进去，避免已学列表比学会通知晚到一帧时少算一格；小卡出来时轻响一声。
-        String volumeId = scroll.volume().getId();
         var book = catalog().bookOf(volumeId);
         if (book.isEmpty()) {
             return;
@@ -56,7 +71,7 @@ final class CodexMoments {
         learned.add(volumeId);
         int total = book.get().volumes().size();
         int count = (int) book.get().volumes().stream().filter(volume -> learned.contains(volume.id())).count();
-        String line = scroll.displayName() + "　" + count + "/" + total;
+        String line = displayName + "　" + count + "/" + total;
         var icon = catalog().volume(volumeId).map(CodexCatalog.Volume::icon).orElseThrow();
         String heading = get("codex.new_volume", "功法谱 · 新添一卷");
         Minecraft.getInstance().gui.toastManager().addToast(new CodexToast(icon, heading, line));

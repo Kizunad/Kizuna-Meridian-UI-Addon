@@ -49,6 +49,10 @@ record CodexPage(FlowLayout page, CodexProgress progress, CodexCatalog catalog, 
         var block = UIContainers.verticalFlow(Sizing.fill(FULL), Sizing.content()).gap(2);
         var state = progress.state(volume);
         block.child(header(volume, state));
+        if (volume.external()) {
+            external(block, volume, state);
+            return block;
+        }
         switch (state) {
             case LEARNED -> learned(block, volume);
             case MISSING -> missing(block, volume);
@@ -67,7 +71,7 @@ record CodexPage(FlowLayout page, CodexProgress progress, CodexCatalog catalog, 
         text.child(headerLabel(volume.name(), nameColor));
         text.child(headerLabel(stateText(volume, state), stateColor(state)));
         row.child(text);
-        if (state == CodexProgress.State.LEARNED) {
+        if (state == CodexProgress.State.LEARNED && !volume.external()) {
             row.cursorStyle(io.wispforest.owo.ui.core.CursorStyle.HAND);
             row.mouseDown().subscribe((event, doubleClick) -> {
                 // 点已学的卷头展开或收起全文。
@@ -79,7 +83,10 @@ record CodexPage(FlowLayout page, CodexProgress progress, CodexCatalog catalog, 
     }
 
     private String stateText(CodexCatalog.Volume volume, CodexProgress.State state) {
-        // 已学写式数；未得写式数和境界分布；够不着写最低一式要的境界。
+        // 已学写式数；未得写式数和境界分布；够不着写最低一式要的境界。外挂条目没有式，只写状态。
+        if (volume.external()) {
+            return externalState(volume, state);
+        }
         return switch (state) {
             case LEARNED -> {
                 String toggle = get("codex.expand", "展开全文");
@@ -92,6 +99,32 @@ record CodexPage(FlowLayout page, CodexProgress progress, CodexCatalog catalog, 
             case OUT_OF_REACH -> get("codex.realm_details", "%s才能施展 · %s 招式",
                     CodexSources.realmName(volume.minimumRealm()), volume.techniques().size());
         };
+    }
+
+    private static String externalState(CodexCatalog.Volume volume, CodexProgress.State state) {
+        // 外挂条目的卷头第二行：已学、未获得，或要什么境界。
+        return switch (state) {
+            case LEARNED -> get("codex.entry_learned", "已学");
+            case MISSING -> get("codex.entry_missing", "未获得");
+            case OUT_OF_REACH -> get("codex.entry_realm", "%s才能施展",
+                    CodexSources.realmName(volume.minimumRealm()));
+        };
+    }
+
+    private void external(FlowLayout block, CodexCatalog.Volume volume, CodexProgress.State state) {
+        // 外挂条目：已学写说明；未得是剪影加来源；够不着写说明和来源，学是能先学的。
+        var entry = volume.entry();
+        switch (state) {
+            case LEARNED -> block.child(label(entry.description().getString(), paper(ThemeTokens.MUTED_TEXT), GAP));
+            case MISSING -> {
+                block.child(label("？？？", paper(ThemeTokens.MUTED_TEXT), GAP));
+                block.child(label(entry.source().getString(), paper(ThemeTokens.TEXT), GAP));
+            }
+            case OUT_OF_REACH -> {
+                block.child(label(entry.description().getString(), paper(ThemeTokens.TEXT), GAP));
+                block.child(label(entry.source().getString(), paper(ThemeTokens.TEXT), GAP));
+            }
+        }
     }
 
     private static int stateColor(CodexProgress.State state) {

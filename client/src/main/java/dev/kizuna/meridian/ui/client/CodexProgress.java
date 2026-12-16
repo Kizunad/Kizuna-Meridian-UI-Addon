@@ -6,15 +6,22 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
-/** 已同步的已学列表和这具身体的境界，换算成每卷的三种状态与完成度；只读快照。 */
-record CodexProgress(Map<String, KnownTechnique> known, int realm) {
+/** 已同步的已学列表、外挂条目的已学身份和这具身体的境界，换算成每卷的三种状态与完成度；只读快照。 */
+record CodexProgress(Map<String, KnownTechnique> known, int realm, Set<String> externalLearned) {
     enum State { LEARNED, MISSING, OUT_OF_REACH }
 
     static CodexProgress current() {
         // 已学列表来自 Combat 的权威投影，境界来自身体窗口已校验的同一份快照。
         var entries = new LinkedHashMap<String, KnownTechnique>();
         CombatSlotAccess.snapshot().known().getTechniquesList().forEach(entry -> entries.put(entry.getId(), entry));
-        return new CodexProgress(Map.copyOf(entries), BodyUiModule.realm());
+        return new CodexProgress(Map.copyOf(entries), BodyUiModule.realm(), learnedEntries());
+    }
+
+    private static Set<String> learnedEntries() {
+        // 外挂条目在取快照这一刻问一次登记方，之后整份快照不再变。
+        return CodexEntries.books().stream().flatMap(book -> book.entries().stream())
+                .filter(entry -> entry.learned().getAsBoolean()).map(CodexEntries.Entry::id)
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     State state(CodexCatalog.Volume volume) {
@@ -29,7 +36,10 @@ record CodexProgress(Map<String, KnownTechnique> known, int realm) {
     }
 
     boolean learned(CodexCatalog.Volume volume) {
-        // 卷里每一式都在已学列表里才算学会。
+        // 卷里每一式都在已学列表里才算学会；外挂条目问登记方。
+        if (volume.external()) {
+            return externalLearned.contains(volume.id());
+        }
         return known.keySet().containsAll(volume.techniqueIds());
     }
 

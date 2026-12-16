@@ -35,6 +35,7 @@ final class CodexPanel extends FlowLayout implements AutoCloseable {
     private final FlowLayout index;
     private final FlowLayout page;
     private final AutoCloseable subscription;
+    private final AutoCloseable entrySubscription;
     private final CodexCatalog catalog = CodexMoments.catalog();
     private CodexProgress progress;
     private final java.util.Set<String> expanded = new java.util.HashSet<>();
@@ -63,6 +64,7 @@ final class CodexPanel extends FlowLayout implements AutoCloseable {
         progress = CodexProgress.current();
         selectedBook = CodexMoments.latestFreshBook().orElseGet(this::firstBook);
         subscription = CombatSlotAccess.subscribe(this::refresh);
+        entrySubscription = CodexEntries.subscribe(this::refresh);
     }
 
     private String firstBook() {
@@ -75,7 +77,7 @@ final class CodexPanel extends FlowLayout implements AutoCloseable {
         // 冷却推送也会通知，只有已学列表、境界或某式的练招读数真的变了才重建。
         var next = CodexProgress.current();
         if (next.known().keySet().equals(progress.known().keySet()) && next.realm() == progress.realm()
-                && samePractice(next, progress)) {
+                && next.externalLearned().equals(progress.externalLearned()) && samePractice(next, progress)) {
             return;
         }
         progress = next;
@@ -264,6 +266,7 @@ final class CodexPanel extends FlowLayout implements AutoCloseable {
         CodexMoments.viewed(selectedBook);
         try {
             subscription.close();
+            entrySubscription.close();
         } catch (Exception failure) {
             throw new IllegalStateException("无法释放功法谱订阅", failure);
         }
