@@ -14,7 +14,7 @@ public final class UiErrors {
         // 其他附属的错误不套用开脉专属解释，具体调整由其卡片 hint 补充。
         return switch (code) {
             case REVISION_CONFLICT ->
-                    WindowText.get("failure.operation.revision_conflict", "身体状态已变化，等待此操作刷新后再试");
+                    WindowText.get("failure.operation.revision_conflict", "身体状态刚变过，请再点一次。");
             case ACCESS_DENIED ->
                     WindowText.get("failure.operation.access_denied", "当前无法执行该操作");
             case BODY_DEAD ->
@@ -26,31 +26,31 @@ public final class UiErrors {
     public static final String GATHERING_UNAVAILABLE = "吐纳状态异常，请重新连接或刷新。";
     public static final String BREATHING_UNAVAILABLE = "当前角色暂不支持吐纳功能，请重新连接或重试。";
     public static final String OPENING_UNAVAILABLE = "该经脉暂不支持开脉操作。";
-    public static final String OPENING_TIMEOUT = "操作暂未响应，请查看最新状态后再试。";
+    public static final String OPENING_TIMEOUT = "服务器没有回应，请再试一次。";
     public static final String SELECT_MERIDIAN = "还未选择经脉。";
 
     public static String openingFailure(dev.kizuna.meridian.protocol.pb.MeridianMessages.FailureCode code) {
         // 公开失败码对应可采取的调整，不从异常字符串推断成功或失败。
         return switch (code) {
             case INSUFFICIENT_QI ->
-                    WindowText.get("failure.opening.insufficient_qi", "全身内腔储量不足，请先吐纳补充真元。");
+                    WindowText.get("failure.opening.insufficient_qi", "真元不足，请先吐纳补充。");
             case OPENING_BUSY ->
-                    WindowText.get("failure.opening.opening_busy", "已有经脉正在操作，请先暂停当前任务。");
+                    WindowText.get("failure.opening.opening_busy", "另一条经脉正在开，请先暂停它。");
             case MERIDIAN_ALREADY_OPENED ->
                     WindowText.get("failure.opening.meridian_already_opened", "这条经脉已经开通。");
             case OPENING_REQUIREMENTS_UNMET ->
-                    WindowText.get("failure.opening.opening_requirements_unmet", "开拓条件未满足，请检查储量、器官耐力和精力。");
+                    WindowText.get("failure.opening.opening_requirements_unmet", "条件还不够，请看上面未满足的几项。");
             case OPENING_NOT_ACTIVE ->
                     WindowText.get("failure.opening.opening_not_active", "当前没有正在执行的开脉任务。");
             case OPENING_RULE_NOT_FOUND, OPENING_POLICY_UNAVAILABLE -> openingUnavailable();
             case REVISION_CONFLICT ->
-                    WindowText.get("failure.opening.revision_conflict", "身体状态刚刚变化，请根据最新数值重新操作。");
+                    WindowText.get("failure.opening.revision_conflict", "身体状态刚变过，请再点一次。");
             case ACCESS_DENIED ->
                     WindowText.get("failure.opening.access_denied", "当前没有操作这具身体的权限。");
             case BODY_DEAD ->
                     WindowText.get("failure.opening.body_dead", "身体已经死亡，无法操作经脉。");
             case MODULE_UNAVAILABLE, ROUTE_UNAVAILABLE ->
-                    WindowText.get("failure.opening.module_unavailable", "经脉、器官或通路已失去功能，请查看身体状态。");
+                    WindowText.get("failure.opening.module_unavailable", "相关经脉或器官已失去功能。");
             case CAPACITY_EXCEEDED -> capacityExceeded();
             case ORGAN_BUSY, GATHERING_BUSY, TISSUE_LOAD_EXCEEDED, ACTION_ALREADY_ACTIVE, ACTION_LIMIT_EXCEEDED ->
                     organBusy();

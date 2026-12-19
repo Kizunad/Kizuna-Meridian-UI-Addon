@@ -5,7 +5,9 @@ import io.wispforest.owo.ui.base.BaseUIComponent;
 import io.wispforest.owo.ui.core.OwoUIGraphics;
 import io.wispforest.owo.ui.core.Sizing;
 import io.wispforest.owo.ui.core.Color;
+import dev.kizuna.meridian.ui.api.OpeningNeed;
 import java.util.Locale;
+import java.util.Optional;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import dev.kizuna.inventoryui.theme.ThemeTokens;
@@ -22,17 +24,24 @@ final class OperationMeter extends BaseUIComponent {
     private static final int STATUS_SPACE = 58;
     private static final int EDGE = 6;
     private MeridianOperationMeter meter;
+    private OpeningNeed need;
 
-    OperationMeter(MeridianOperationMeter meter) {
+    OperationMeter(MeridianOperationMeter meter, Optional<OpeningNeed> need) {
         // 稳定身份保留悬浮与焦点，不把每项准备条件都画成进度条。
         sizing(Sizing.fill(FULL), Sizing.fixed(HEIGHT));
         id("meter-" + meter.getId());
-        update(meter);
+        update(meter, need);
     }
 
-    void update(MeridianOperationMeter value) {
+    void update(MeridianOperationMeter value, Optional<OpeningNeed> shortfall) {
         // 精确进度可查；预约在途单独标注，不算作已到账。
         meter = value;
+        need = shortfall.orElse(null);
+        if (need != null) {
+            // 还差储量时写占自己容量的几成；卡片里的比例是「离开脉线还有多远」，两个百分数放一起会看糊涂。
+            tooltip(Component.literal(OpeningNeedText.sentence(need)));
+            return;
+        }
         String detail = String.format(Locale.ROOT, "%s\n%.0f%%", value.getHint(), value.getFraction() * FULL);
         if (value.getIncomingFraction() > 0) {
             String share = String.format(Locale.ROOT, "%.0f%%", value.getIncomingFraction() * FULL);
@@ -58,6 +67,9 @@ final class OperationMeter extends BaseUIComponent {
             case METER_BLOCKED -> WindowText.get("action.blocked", "受阻");
             default -> WindowText.get("action.waiting", "待补足");
         };
+        if (need != null) {
+            status = OpeningNeedText.missing(need);
+        }
         context.drawCircle(x + MARK_LEFT, y + HEIGHT / 2, MARK_SEGMENTS, MARK_RADIUS, Color.ofArgb(color));
         var font = Minecraft.getInstance().font;
         String caption = font.plainSubstrByWidth(meter.getLabel(), Math.max(1, width - LABEL_LEFT - STATUS_SPACE));

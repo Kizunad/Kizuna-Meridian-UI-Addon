@@ -8,6 +8,8 @@ import io.wispforest.owo.ui.parsing.UIModelLoader;
 import java.util.Map;
 import java.util.List;
 import java.util.ArrayList;
+import java.util.Optional;
+import dev.kizuna.meridian.ui.api.OpeningNeed;
 import dev.kizuna.meridian.protocol.pb.OperationUiMessages.*;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -41,6 +43,7 @@ final class OpeningPanel {
     private final List<OperationMeter> meters = new ArrayList<>();
     private final OpeningDiagram diagram = new OpeningDiagram();
     private List<String> meterIds = List.of();
+    private List<OpeningNeed> needs = List.of();
     private MeridianOperationView view = MeridianOperationView.getDefaultInstance();
 
     record Controls(Supplier<String> caption, BooleanSupplier enabled, Runnable start,
@@ -119,9 +122,10 @@ final class OpeningPanel {
                 height - ACTION_BOTTOM, buttonWidth, BUTTON_HEIGHT);
     }
 
-    void show(String title, MeridianOperationView view, String error) {
+    void show(String title, MeridianOperationView view, List<OpeningNeed> needs, String error) {
         // 身份和条件列表不变时更新现有控件，保留滚动位置和主图插值。
         this.view = view;
+        this.needs = List.copyOf(needs);
         diagram.update(view);
         arrange(root.width(), root.height());
         String heading = title;
@@ -131,12 +135,8 @@ final class OpeningPanel {
         var titleLabel = content.childById(LabelComponent.class, "selection-title");
         titleLabel.text(net.minecraft.network.chat.Component.literal(heading));
         updateText(statusSlot, statusText, view.getStatus(), "");
-        String hint = error.isEmpty() ? view.getHint() : error;
-        String feedback = "";
-        if (!error.isEmpty()) {
-            feedback = WindowText.get("action.failed", "操作未完成");
-        }
-        updateText(feedbackSlot, feedbackText, feedback, hint);
+        // 没成的原因直接写出来，不用把光标移上去；悬停仍是这一步操作自己的说明。
+        updateText(feedbackSlot, feedbackText, error, view.getHint());
         List<MeridianOperationMeter> conditions = conditions();
         var ids = conditions.stream().map(MeridianOperationMeter::getId).toList();
         if (!ids.equals(meterIds)) {
@@ -144,7 +144,8 @@ final class OpeningPanel {
             rebuild();
         } else {
             for (int index = 0; index < meters.size(); index++) {
-                meters.get(index).update(conditions.get(index));
+                var value = conditions.get(index);
+                meters.get(index).update(value, need(value.getId()));
             }
         }
     }
@@ -176,10 +177,15 @@ final class OpeningPanel {
         meters.clear();
         column.child(diagram);
         for (MeridianOperationMeter value : conditions()) {
-            var meter = new OperationMeter(value);
+            var meter = new OperationMeter(value, need(value.getId()));
             meters.add(meter);
             column.child(meter);
         }
+    }
+
+    private Optional<OpeningNeed> need(String meterId) {
+        // 按条件 ID 对上生物附属算出的差额；没有差额的条件照旧显示状态。
+        return needs.stream().filter(need -> need.meterId().equals(meterId)).findFirst();
     }
 
     private List<MeridianOperationMeter> conditions() {

@@ -52,6 +52,7 @@ final class MeridianActionQueue extends FlowLayout {
             }
         });
         button.id(id);
+        button.dimmed(() -> actions.containsKey(id) && actions.get(id).state() == MeridianAction.State.SHORT);
         button.sizing(Sizing.fixed(BUTTON_WIDTH), Sizing.fixed(HEIGHT));
         return button;
     }

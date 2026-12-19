@@ -21,7 +21,10 @@ public final class ActionRow extends BaseUIComponent {
     private static final int ICON_SIZE = 28;
     private static final int ICON_TEXTURE_SIZE = 64;
     private static final int LABEL_BOTTOM = 14;
+    private static final int UNTINTED = 0xFFFFFFFF;
+    private static final int DIMMED = 0x66FFFFFF;
     private Identifier icon;
+    private BooleanSupplier dimmed = () -> false;
     private final Supplier<String> label;
     private final BooleanSupplier enabled;
     private final Runnable action;
@@ -60,16 +63,28 @@ public final class ActionRow extends BaseUIComponent {
         return this;
     }
 
+    public ActionRow dimmed(BooleanSupplier value) {
+        // 条件不够但仍能点开看说明的操作：图标和字变灰，点击和焦点照旧。
+        dimmed = value;
+        return this;
+    }
+
     private void drawIcon(OwoUIGraphics context) {
         // 图标置于文字上方，小窗口仍保留完整的按钮命中区。
         int left = x + (width - ICON_SIZE) / 2;
+        int tint = UNTINTED;
+        String foreground = ThemeTokens.TEXT;
+        if (dimmed.getAsBoolean()) {
+            tint = DIMMED;
+            foreground = ThemeTokens.MUTED_TEXT;
+        }
         context.blit(RenderPipelines.GUI_TEXTURED, icon, left, y + INSET * 2, 0, 0,
                 ICON_SIZE, ICON_SIZE, ICON_TEXTURE_SIZE, ICON_TEXTURE_SIZE,
-                ICON_TEXTURE_SIZE, ICON_TEXTURE_SIZE);
+                ICON_TEXTURE_SIZE, ICON_TEXTURE_SIZE, tint);
         var font = Minecraft.getInstance().font;
         String text = font.plainSubstrByWidth(label.get(), Math.max(1, width - INSET * 2));
         context.text(font, text, x + (width - font.width(text)) / 2, y + height - LABEL_BOTTOM,
-                MeridianTheme.color(ThemeTokens.TEXT), false /* shadow */);
+                MeridianTheme.color(foreground), false /* shadow */);
     }
 
     @Override

@@ -14,6 +14,7 @@ import dev.kizuna.meridian.protocol.pb.PresentationMessages.BodyVisual;
 import dev.kizuna.meridian.protocol.pb.PresentationMessages.BodyTargetKind;
 import dev.kizuna.meridian.ui.api.MeridianAction;
 import dev.kizuna.meridian.ui.api.MeridianSceneExtension;
+import dev.kizuna.meridian.ui.api.OpeningNeed;
 import net.minecraft.resources.Identifier;
 import dev.kizuna.meridian.protocol.pb.OperationUiMessages.*;
 import io.wispforest.owo.ui.component.UIComponents;
@@ -29,6 +30,7 @@ import java.util.function.Consumer;
 /** 经脉窗口与操作意图编排；只读快照、网络回执和镜头各自独立。 */
 final class MeridianWindows {
     private static final int MAX_REVISION_RETRIES = 2;
+    private static final String OPENING_PREFIX = "meridian:opening/";
     private static final long REQUEST_TIMEOUT_NANOS = 5_000_000_000L;
     private BodyScene scene;
     private BodySnapshot body;
@@ -376,7 +378,7 @@ final class MeridianWindows {
             return;
         }
         if (response.hasFailure() && pendingOperation.equals(chosenOperation)) {
-            if (pendingOperation.startsWith("meridian:opening/")) {
+            if (pendingOperation.startsWith(OPENING_PREFIX)) {
                 error = UiErrors.openingFailure(response.getFailure().getCode());
             } else {
                 error = UiErrors.operationFailure(response.getFailure().getCode());
@@ -400,7 +402,7 @@ final class MeridianWindows {
                     .setHint(UiErrors.openingUnavailable())
                     .build();
         }
-        operation.show(selected.getDisplayName(), choice, error);
+        operation.show(selected.getDisplayName(), choice, needs(choice), error);
     }
 
     private List<MeridianAction> availableActions() {
@@ -418,12 +420,60 @@ final class MeridianWindows {
             actions.add(windowAction("practice", WindowText.get("action.circulation", "中焦周天"), "circulation",
                     WindowText.get("action.circulation_hint", "打开中焦周天窗口。")));
         }
-        if (canOpenOperation()) {
-            actions.add(windowAction("meridian_operation", WindowText.get("action.opening", "开脉"), "opening",
-                    WindowText.get("action.opening_hint", "选择当前可开拓的经脉。")));
+        if (ClientProgression.canCultivate()) {
+            // 读过札记就一直在；条件不够时变灰并写明差什么，整个藏掉玩家会以为没有这个功能。
+            actions.add(openingAction());
         }
         actions.addAll(provider.actions(body));
         return List.copyOf(actions);
+    }
+
+    private MeridianAction openingAction() {
+        // 灰着时仍能点开操作窗口看每项条件；连目标都没有时点了不做事，悬停说明原因。
+        var candidate = openingCandidate();
+        String hint = WindowText.get("action.opening_hint", "选择当前可开拓的经脉。");
+        var state = MeridianAction.State.READY;
+        if (candidate == null || !candidate.getEnabled() && !candidate.getActive()) {
+            state = MeridianAction.State.SHORT;
+            hint = openingShortage(candidate);
+        }
+        var open = windowAction("meridian_operation", WindowText.get("action.opening", "开脉"), "opening", hint);
+        return new MeridianAction(open.id(), open.label(), open.icon(), open.hint(), state, () -> {
+            if (canOpenOperation()) {
+                open.activate().run();
+            }
+        });
+    }
+
+    private String openingShortage(MeridianOperationView candidate) {
+        // 没有目标时分三种：缺内观卷（服务端不发开脉卡片）、卡片还没到、当前境界能开的都开了。
+        if (candidate == null) {
+            if (!ClientProgression.canInspect()) {
+                return WindowText.get("action.opening_unread", "还需要读《内观残卷》才能开脉。");
+            }
+            if (openingViews().isEmpty()) {
+                return WindowText.get("action.opening_syncing", "正在读取经脉状态，请稍候。");
+            }
+            return WindowText.get("action.opening_finished", "当前境界能开的经脉都已开通。");
+        }
+        var needs = needs(candidate);
+        if (needs.isEmpty()) {
+            return candidate.getHint();
+        }
+        var lines = new ArrayList<String>();
+        needs.forEach(need -> lines.add(OpeningNeedText.sentence(need)));
+        lines.add(WindowText.get("action.opening_breathe", "吐纳可以补真元。"));
+        return String.join("\n", lines);
+    }
+
+    private List<OpeningNeed> needs(MeridianOperationView view) {
+        // 能开、正在开或不是开脉的操作都没有差额；具体门槛由生物附属从规则里读。
+        if (view.getEnabled() || view.getActive() || !view.getId().startsWith(OPENING_PREFIX)
+                || !openable(view.getMeridianId())) {
+            return List.of();
+        }
+        return rules.stream().filter(rule -> rule.getTargetMeridianId().equals(view.getMeridianId())).findFirst()
+                .map(rule -> MeridianSceneExtension.required().openingNeeds(body, rule)).orElse(List.of());
     }
 
     private MeridianAction windowAction(String feature, String label, String icon, String hint) {
@@ -438,30 +488,40 @@ final class MeridianWindows {
     }
 
     boolean canOpenOperation() {
-        // 首次入口只在有可执行的当前阶段目标时出现；活动任务保留暂停入口。
+        // 当前境界还有没开的经脉就能打开；条件够不够由窗口里逐项写，活动任务保留暂停入口。
         return ClientProgression.canCultivate() && openingCandidate() != null;
     }
 
     private MeridianOperationView openingCandidate() {
-        // 优先保留正在进行或已选中的目标，其余按权威目录顺序选择。
-        if (body == null || sender == null || body.getVitality().getDead()) {
+        // 优先保留正在进行或已选中的目标，其余按权威目录顺序选择；都开不了时给最接近够的那条。
+        if (body == null || scene == null || sender == null || body.getVitality().getDead()) {
             return null;
         }
-        List<MeridianOperationView> available = body.getMeridianStatesList().stream()
+        String selectedId = "";
+        if (selected != null) {
+            selectedId = selected.getTargetId();
+        }
+        var open = openingViews().stream()
+                .filter(view -> view.getActive() || openable(view.getMeridianId())).toList();
+        return OpeningEntry.pick(open, selectedId).orElse(null);
+    }
+
+    private List<MeridianOperationView> openingViews() {
+        // 只取开脉卡片，别的附属登记的经脉操作不归这个入口。
+        return body.getMeridianStatesList().stream()
                 .flatMap(state -> operations.views(body, state.getId()).stream())
-                .filter(view -> view.getId().startsWith("meridian:opening/"))
-                .filter(view -> view.getEnabled() || view.getActive())
+                .filter(view -> view.getId().startsWith(OPENING_PREFIX))
                 .toList();
-        for (MeridianOperationView candidate : available) {
-            if (candidate.getActive() || selected != null
-                    && candidate.getMeridianId().equals(selected.getTargetId())) {
-                return candidate;
-            }
-        }
-        if (available.isEmpty()) {
-            return null;
-        }
-        return available.get(0);
+    }
+
+    private boolean openable(String meridianId) {
+        // 已经开通的、当前境界还画不出来的都不算，免得让玩家去攒一条现在开不了的经脉。
+        boolean unopened = body.getMeridianStatesList().stream()
+                .anyMatch(state -> state.getId().equals(meridianId)
+                        && state.getOpening().getStage() != MeridianOpeningStage.OPENED);
+        return unopened && scene.presentation().getVisualsList().stream()
+                .anyMatch(visual -> visual.getTargetKind() == BodyTargetKind.MERIDIAN
+                        && visual.getTargetId().equals(meridianId) && BodyScene.realmAllows(body, visual));
     }
 
     private void selectOpeningCandidate() {
@@ -489,7 +549,7 @@ final class MeridianWindows {
         boolean openingConnected = sender != null && rule() != null;
         var availableViews = new ArrayList<MeridianOperationView>();
         for (MeridianOperationView view : operations.views(body, selected.getTargetId())) {
-            if (view.getId().startsWith("meridian:opening/") && !openingConnected) {
+            if (view.getId().startsWith(OPENING_PREFIX) && !openingConnected) {
                 var disconnected = view.toBuilder()
                         .setEnabled(false /* enabled */)
                         .setStatus(WindowText.get("action.disconnected", "操作连接不可用"))

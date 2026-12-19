@@ -2,6 +2,7 @@ package dev.kizuna.meridian.ui.api;
 
 import dev.kizuna.inventoryui.client.CompactProvider;
 import dev.kizuna.meridian.protocol.pb.BodyMessages.BodySnapshot;
+import dev.kizuna.meridian.protocol.pb.BodyMessages.MeridianOpeningRule;
 import dev.kizuna.meridian.ui.client.BodyCanvas;
 import dev.kizuna.meridian.ui.client.BodyScene;
 import io.wispforest.owo.ui.core.UIComponent;
@@ -44,6 +45,11 @@ public interface MeridianSceneExtension {
     /** 经脉窗口「i」里的开脉流程说明，多行文字；不提供时只显示快捷键。 */
     default String meridianGuide() {
         return "";
+    }
+
+    /** 按这条规则开脉，储量还差哪几项；够了的不列，条件和储量无关时是空表。不提供时界面只写服务端给的提示。 */
+    default List<OpeningNeed> openingNeeds(BodySnapshot body, MeridianOpeningRule rule) {
+        return List.of();
     }
 
     /**

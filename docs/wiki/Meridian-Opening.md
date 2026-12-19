@@ -48,9 +48,11 @@
 | 点击操作按钮 | 提交所选操作的意图、精确版本和当前身体 revision；文案由 Addon 提供 |
 | 关闭主窗口 | 关闭附属浮窗并释放渲染资源，服务端任务按显式暂停和宿主生命周期处置 |
 
-菜单保留「经脉」「吐纳」「中焦」三个独立入口。模型下方的操作队列按顺序显示已解锁的「吐纳」「周天」、满足条件的「开脉」及生物附属操作。窗口可各自拖动、缩放、最小化和关闭，重复点击聚焦已有窗口。关闭经脉只关闭其开脉操作窗，独立吐纳和周天继续存在。
+菜单保留「经脉」「吐纳」「中焦」三个独立入口。模型下方的操作队列按顺序显示已解锁的「吐纳」「周天」、读过札记就有的「开脉」及生物附属操作。窗口可各自拖动、缩放、最小化和关闭，重复点击聚焦已有窗口。关闭经脉只关闭其开脉操作窗，独立吐纳和周天继续存在。
 
-开脉入口仅在服务端存在可执行的当前阶段目标时出现；资源不足、前置不符或当前阶段已全部开拓时隐藏。正在开脉时保留进度和暂停入口。打开时优先选中正在运行或已选中的可用经脉，否则选择目录中的首个可用目标。界面不重复解释人体策略。
+读过《炁脉札记》，「开脉」就一直在。服务端存在可执行的当前阶段目标时是亮的；真元不够、前置不符、没读《内观残卷》（此时服务端不发开脉卡片）或当前境界能开的都开了时变灰，悬停写明原因。灰着时只要还有没开的经脉，点了照样打开操作窗口，逐项看条件，「凝聚真元」不能点。打开时优先选中正在运行或已选中的可用经脉，其次目录中的首个可用目标；一条都开不了时取选中的那条，没选中就取条件最接近够的（`OpeningEntry`）。
+
+储量还差多少由生物附属的 `MeridianSceneExtension.openingNeeds(BodySnapshot, MeridianOpeningRule)` 给出（`OpeningNeed`：哪一项、说的是什么、现有和要到各百分之几），界面写成「全身真元现有 2%，要到 80%，还差 78%」，操作窗口对应的条件行写「还差 78%」。百分数都是占自己容量的比例。界面不解释人体策略。
 
 生物附属通过 `MeridianSceneExtension.actions(BodySnapshot)` 发布有序的 `MeridianAction` 列表，包含稳定 ID、文案、图标、悬浮说明和操作回调。队列保留未变化按钮的焦点、条件失效立即移除，窄窗自动换行。Human 的「突破真炁」使用权威 `breakthrough_available` 投影控制显隐，进行中保留反馈。
 
@@ -106,7 +108,7 @@
 - Java 宿主使用 `bindOpening(rules, sender)`、`receiveOpening(response)` 与 `present/update`。
 - Inventory 公共路由为 `meridian_ui:opening_request/response`。`GatheringBridge(connection, gatheringSession, openingSession)` 同时提供吐纳与开脉，旧两参数构造仍只提供吐纳。
 
-`OpeningSession` 校验客户端原 revision、结清旧活动区间、复验权限并去重。客户端不提交时间、余额或成功结果。`GatheringBridge.advance/nextBoundaryMillis` 只编排吐纳，宿主另按 `BodyTimeAdvancement.nextEventBoundary` 推进身体并发布授权快照。关闭桥接不自动暂停开脉；Human Fabric 已接入调度和断线暂停。
+`OpeningSession` 校验客户端原 revision（开脉任务没变过时接受稍旧的版本，规则见 Framework《单脉开拓执行与附属策略》）、结清旧活动区间、复验权限并去重。客户端不提交时间、余额或成功结果。`GatheringBridge.advance/nextBoundaryMillis` 只编排吐纳，宿主另按 `BodyTimeAdvancement.nextEventBoundary` 推进身体并发布授权快照。关闭桥接不自动暂停开脉；Human Fabric 已接入调度和断线暂停。
 
 ## 验证
 
